@@ -1,4 +1,4 @@
-const CACHE_NAME = 'paper-plane-race-v1';
+const CACHE_NAME = 'paper-plane-race-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -32,17 +32,24 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
-  const url = new URL(req.url);
+  let url;
+  try {
+    url = new URL(req.url);
+  } catch (_) {
+    return;
+  }
 
   // Only cache same-origin app shell & icons; let WebRTC/PeerJS/fonts/CDN pass through
   if (url.origin !== self.location.origin) return;
+
+  const isCacheable = (res) => res && res.status === 200 && res.type === 'basic';
 
   // Network-first for HTML navigations so updates always reach players right away
   if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res && res.ok) {
+          if (isCacheable(res)) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
           }
@@ -58,7 +65,7 @@ self.addEventListener('fetch', (event) => {
     caches.match(req).then((cached) => {
       const networkFetch = fetch(req)
         .then((res) => {
-          if (res && res.ok) {
+          if (isCacheable(res)) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
           }

@@ -16,15 +16,18 @@
     <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: wss:; object-src 'none'; base-uri 'self'; form-action 'self';">
+
     <!-- Warm, playful storybook & notebook typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">
 
     <!-- Three.js r128 CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <!-- PeerJS WebRTC P2P Signaling CDN (STUN + DataChannel + Voice) -->
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
     <style>
         /* =====================================================================
@@ -1183,6 +1186,42 @@
             margin-top: 6px;
             min-height: 18px;
         }
+        .mp-field-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+        .mp-char-count {
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: var(--ink-soft);
+            white-space: nowrap;
+        }
+        .mp-char-count.at-limit {
+            color: var(--school-red);
+        }
+        .mp-chat-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.70rem;
+            font-weight: 800;
+            color: var(--ink-soft);
+            min-height: 14px;
+            flex-shrink: 0;
+        }
+        .mp-chat-meta .warn {
+            color: var(--school-red);
+        }
+        .mp-quick-chip:disabled,
+        .mp-chat-form button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
 
         /* Error Banner */
         #error-banner {
@@ -1883,10 +1922,14 @@
             <button class="mp-quick-chip" data-msg="Oops! 😂">Oops!</button>
             <button class="mp-quick-chip" data-msg="Go go go! 💨">Go!</button>
         </div>
-        <form id="mp-chat-form" class="mp-chat-form">
-            <input id="mp-chat-input" class="mp-input" type="text" maxlength="80" placeholder="Type message..." autocomplete="off" enterkeyhint="send">
-            <button type="submit" class="btn-sketch btn-green" style="padding:6px 12px; font-size:0.85rem; border-radius:10px;">Send</button>
+        <form id="mp-chat-form" class="mp-chat-form" novalidate>
+            <input id="mp-chat-input" class="mp-input" type="text" minlength="1" maxlength="80" placeholder="Type message (max 80)..." autocomplete="off" enterkeyhint="send" aria-label="Chat message (up to 80 characters)">
+            <button id="btn-mp-chat-send" type="submit" class="btn-sketch btn-green" style="padding:6px 12px; font-size:0.85rem; border-radius:10px;">Send</button>
         </form>
+        <div class="mp-chat-meta">
+            <span id="mp-chat-rate-hint"></span>
+            <span id="mp-chat-count" class="mp-char-count">0/80</span>
+        </div>
     </div>
 
     <!-- Hidden Remote Voice Call Audio Element -->
@@ -1906,15 +1949,24 @@
             <!-- Step 1: Enter Username + Create / Join -->
             <div id="mp-setup-panel">
                 <div style="text-align:left; margin-bottom:10px;">
-                    <label class="hud-label" style="margin-bottom:4px;">Your Name</label>
-                    <input id="mp-username-input" class="mp-input" type="text" maxlength="16" placeholder="Enter your name..." autocomplete="off">
+                    <div class="mp-field-meta">
+                        <label class="hud-label" for="mp-username-input" style="margin:0;">Your Name (2–16 chars)</label>
+                        <span id="mp-username-count" class="mp-char-count">0/16</span>
+                    </div>
+                    <input id="mp-username-input" class="mp-input" type="text" minlength="2" maxlength="16" placeholder="Enter your name..." autocomplete="off" spellcheck="false">
                 </div>
                 <button id="btn-mp-create" class="btn-sketch btn-primary" style="width:100%; font-size:1.05rem; padding:11px;">
                     Create Private Room
                 </button>
-                <div style="display:flex; align-items:center; gap:8px; margin:12px 0;">
-                    <input id="mp-join-code-input" class="mp-input mp-code-input" type="text" maxlength="10" placeholder="ROOM CODE" autocomplete="off">
-                    <button id="btn-mp-join" class="btn-sketch btn-green" style="padding:10px 18px; font-size:0.98rem; white-space:nowrap;">Join</button>
+                <div style="margin:12px 0;">
+                    <div class="mp-field-meta">
+                        <label class="hud-label" for="mp-join-code-input" style="margin:0;">Room Code (10 chars)</label>
+                        <span id="mp-join-code-count" class="mp-char-count">0/10</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <input id="mp-join-code-input" class="mp-input mp-code-input" type="text" minlength="10" maxlength="10" pattern="[A-HJ-NP-Z2-9]{10}" autocapitalize="characters" spellcheck="false" placeholder="ROOM CODE" autocomplete="off">
+                        <button id="btn-mp-join" class="btn-sketch btn-green" style="padding:10px 18px; font-size:0.98rem; white-space:nowrap;">Join</button>
+                    </div>
                 </div>
                 <div id="mp-setup-error" class="mp-error"></div>
                 <button id="btn-mp-back" class="btn-sketch btn-cream" style="width:100%; padding:9px; font-size:0.95rem; margin-top:6px;">Back to Menu</button>
@@ -2025,17 +2077,96 @@
             return c * c * (3 - 2 * c);
         };
 
+        const MAX_CHAT_LEN = 80;
+        const MIN_USERNAME_LEN = 2;
+        const MAX_USERNAME_LEN = 16;
+        const ROOM_CODE_LEN = 10;
+        const ROOM_CODE_RE = /^[A-HJ-NP-Z2-9]{10}$/;
+        const CLIENT_ID_RE = /^[a-f0-9]{16}$/;
+        const CTRL_BIDI_RE = /[\u0000-\u001F\u007F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+
+        function sanitizeText(raw, maxLen = MAX_CHAT_LEN) {
+            return String(raw || '')
+                .replace(CTRL_BIDI_RE, '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .slice(0, maxLen);
+        }
+
+        function sanitizeUsername(raw, maxLen = MAX_USERNAME_LEN) {
+            return String(raw || '')
+                .replace(CTRL_BIDI_RE, '')
+                .replace(/[^\p{L}\p{M}\p{N} ._-]/gu, '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .slice(0, maxLen);
+        }
+
+        function sanitizeRoomCode(raw) {
+            return String(raw || '')
+                .toUpperCase()
+                .replace(/[^A-HJ-NP-Z2-9]/g, '')
+                .slice(0, ROOM_CODE_LEN);
+        }
+
+        function safeFinite(v, fallback = 0) {
+            const n = Number(v);
+            return Number.isFinite(n) ? n : fallback;
+        }
+
+        class RateLimiter {
+            constructor(minIntervalMs, maxEvents, windowMs) {
+                this.minIntervalMs = minIntervalMs;
+                this.maxEvents = maxEvents;
+                this.windowMs = windowMs;
+                this.events = [];
+                this.lastAt = 0;
+            }
+            check(now = Date.now()) {
+                while (this.events.length > 0 && now - this.events[0] >= this.windowMs) {
+                    this.events.shift();
+                }
+                if (this.minIntervalMs > 0 && now - this.lastAt < this.minIntervalMs) {
+                    return { ok: false, retryMs: this.minIntervalMs - (now - this.lastAt) };
+                }
+                if (this.maxEvents > 0 && this.events.length >= this.maxEvents) {
+                    return { ok: false, retryMs: Math.max(0, this.windowMs - (now - this.events[0])) };
+                }
+                this.lastAt = now;
+                this.events.push(now);
+                return { ok: true, retryMs: 0 };
+            }
+            reset() {
+                this.events.length = 0;
+                this.lastAt = 0;
+            }
+        }
+
         const Storage = {
             load() {
                 try {
                     const raw = localStorage.getItem('paper_plane_corridor_save_v2');
-                    if (raw) return JSON.parse(raw);
+                    if (raw && raw.length < 4096) {
+                        const p = JSON.parse(raw);
+                        if (p && typeof p === 'object') {
+                            return {
+                                bestDist: clamp(Math.floor(safeFinite(p.bestDist, 0)), 0, 10000000),
+                                bestScore: clamp(Math.floor(safeFinite(p.bestScore, 0)), 0, 100000000),
+                                muted: Boolean(p.muted)
+                            };
+                        }
+                    }
                 } catch (_) {}
                 return { bestDist: 0, bestScore: 0, muted: false };
             },
             save(data) {
                 try {
-                    localStorage.setItem('paper_plane_corridor_save_v2', JSON.stringify(data));
+                    const safe = {
+                        bestDist: clamp(Math.floor(safeFinite(data && data.bestDist, 0)), 0, 10000000),
+                        bestScore: clamp(Math.floor(safeFinite(data && data.bestScore, 0)), 0, 100000000),
+                        muted: Boolean(data && data.muted)
+                    };
+                    localStorage.setItem('paper_plane_corridor_save_v2', JSON.stringify(safe));
                 } catch (_) {}
             }
         };
@@ -2043,20 +2174,32 @@
         function showError(msg) {
             const el = document.getElementById('error-banner');
             if (el) {
-                el.textContent = msg;
+                el.textContent = String(msg || '').slice(0, 240);
                 el.style.display = 'block';
             }
         }
 
-        // Helper to attach stylized hand-drawn ink outline edges to any mesh
+        // Cached shared edge geometries & line materials so outlines cost zero duplicate GPU buffers/materials
+        const _outlineGeoCache = new Map();
+        const _outlineMatCache = new Map();
         function addInkOutline(mesh, color = 0x26201c, opacity = 0.55) {
             try {
-                const edges = new THREE.EdgesGeometry(mesh.geometry, 28);
-                const lineMat = new THREE.LineBasicMaterial({
-                    color,
-                    transparent: opacity < 1,
-                    opacity
-                });
+                const geoKey = `${mesh.geometry.uuid}_28`;
+                let edges = _outlineGeoCache.get(geoKey);
+                if (!edges) {
+                    edges = new THREE.EdgesGeometry(mesh.geometry, 28);
+                    _outlineGeoCache.set(geoKey, edges);
+                }
+                const matKey = `${color}_${opacity}`;
+                let lineMat = _outlineMatCache.get(matKey);
+                if (!lineMat) {
+                    lineMat = new THREE.LineBasicMaterial({
+                        color,
+                        transparent: opacity < 1,
+                        opacity
+                    });
+                    _outlineMatCache.set(matKey, lineMat);
+                }
                 const line = new THREE.LineSegments(edges, lineMat);
                 mesh.add(line);
                 return line;
@@ -2509,6 +2652,22 @@
                     }
                     this.musicStep++;
                 }, 340);
+            }
+
+            dispose() {
+                if (this.musicTimer) {
+                    clearInterval(this.musicTimer);
+                    this.musicTimer = null;
+                }
+                if (this.birdTimer) {
+                    clearTimeout(this.birdTimer);
+                    this.birdTimer = null;
+                }
+                if (this.ctx && typeof this.ctx.close === 'function') {
+                    this.ctx.close().catch(() => {});
+                    this.ctx = null;
+                }
+                this.initialized = false;
             }
         }
 
@@ -3779,6 +3938,7 @@
                 this.floorReflectMeshes = [];
                 this.lightShaftMeshes = [];
                 this.lampHaloMeshes = [];
+                this._tmpCollectPos = new THREE.Vector3();
 
                 this.initSharedAssets();
                 this.initExteriorWorld();
@@ -3786,6 +3946,124 @@
                 this.initRainSystem();
                 this.buildInitialChunks();
                 this.setTheme(this.difficulty);
+            }
+
+            // Merge static same-material meshes & ink outlines inside a local subtree (zero visual change, far fewer draw calls)
+            batchStaticGroup(rootGroup, skipSet = null) {
+                rootGroup.updateMatrixWorld(true);
+                const invRoot = new THREE.Matrix4().copy(rootGroup.matrixWorld).invert();
+                const tmpMat = new THREE.Matrix4();
+                const tmpNorm = new THREE.Matrix3();
+                const v = new THREE.Vector3();
+
+                const isSkipped = (obj) => {
+                    if (!skipSet) return false;
+                    let cur = obj;
+                    while (cur && cur !== rootGroup) {
+                        if (skipSet.has(cur)) return true;
+                        cur = cur.parent;
+                    }
+                    return false;
+                };
+
+                const meshGroups = new Map();
+                const lineGroups = new Map();
+
+                rootGroup.traverse((obj) => {
+                    if (obj === rootGroup || isSkipped(obj)) return;
+                    if (obj.isLineSegments && obj.geometry && obj.material && !Array.isArray(obj.material)) {
+                        const key = obj.material.uuid;
+                        let list = lineGroups.get(key);
+                        if (!list) { list = { mat: obj.material, items: [] }; lineGroups.set(key, list); }
+                        list.items.push(obj);
+                    } else if (obj.isMesh && obj.geometry && obj.material && !Array.isArray(obj.material)) {
+                        const posAttr = obj.geometry.attributes.position;
+                        const normAttr = obj.geometry.attributes.normal;
+                        const uvAttr = obj.geometry.attributes.uv;
+                        if (!posAttr || !normAttr || !uvAttr) return;
+                        const key = `${obj.material.uuid}|${obj.castShadow ? 1 : 0}|${obj.receiveShadow ? 1 : 0}`;
+                        let list = meshGroups.get(key);
+                        if (!list) {
+                            list = { mat: obj.material, castShadow: obj.castShadow, receiveShadow: obj.receiveShadow, items: [] };
+                            meshGroups.set(key, list);
+                        }
+                        list.items.push(obj);
+                    }
+                });
+
+                // Batch identical static LineSegments ink outlines
+                lineGroups.forEach((grp) => {
+                    if (grp.items.length < 2) return;
+                    let totalVerts = 0;
+                    for (const line of grp.items) {
+                        const geo = line.geometry;
+                        totalVerts += geo.index ? geo.index.count : geo.attributes.position.count;
+                    }
+                    const outPos = new Float32Array(totalVerts * 3);
+                    let offset = 0;
+                    for (const line of grp.items) {
+                        const geo = line.geometry;
+                        const pos = geo.attributes.position;
+                        const idx = geo.index;
+                        tmpMat.multiplyMatrices(invRoot, line.matrixWorld);
+                        const count = idx ? idx.count : pos.count;
+                        for (let i = 0; i < count; i++) {
+                            const vi = idx ? idx.getX(i) : i;
+                            v.fromBufferAttribute(pos, vi).applyMatrix4(tmpMat);
+                            outPos[offset++] = v.x;
+                            outPos[offset++] = v.y;
+                            outPos[offset++] = v.z;
+                        }
+                        if (line.parent) line.parent.remove(line);
+                    }
+                    const mergedGeo = new THREE.BufferGeometry();
+                    mergedGeo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+                    const mergedLine = new THREE.LineSegments(mergedGeo, grp.mat);
+                    rootGroup.add(mergedLine);
+                });
+
+                // Batch identical static textured/solid Meshes
+                meshGroups.forEach((grp) => {
+                    if (grp.items.length < 2) return;
+                    let totalVerts = 0;
+                    for (const m of grp.items) {
+                        const geo = m.geometry;
+                        totalVerts += geo.index ? geo.index.count : geo.attributes.position.count;
+                    }
+                    const outPos = new Float32Array(totalVerts * 3);
+                    const outNorm = new Float32Array(totalVerts * 3);
+                    const outUv = new Float32Array(totalVerts * 2);
+                    let pOff = 0, uvOff = 0;
+                    for (const m of grp.items) {
+                        const geo = m.geometry;
+                        const pos = geo.attributes.position;
+                        const norm = geo.attributes.normal;
+                        const uv = geo.attributes.uv;
+                        const idx = geo.index;
+                        tmpMat.multiplyMatrices(invRoot, m.matrixWorld);
+                        tmpNorm.getNormalMatrix(tmpMat);
+                        const count = idx ? idx.count : pos.count;
+                        for (let i = 0; i < count; i++) {
+                            const vi = idx ? idx.getX(i) : i;
+                            v.fromBufferAttribute(pos, vi).applyMatrix4(tmpMat);
+                            outPos[pOff] = v.x; outPos[pOff + 1] = v.y; outPos[pOff + 2] = v.z;
+                            v.fromBufferAttribute(norm, vi).applyMatrix3(tmpNorm).normalize();
+                            outNorm[pOff] = v.x; outNorm[pOff + 1] = v.y; outNorm[pOff + 2] = v.z;
+                            pOff += 3;
+                            outUv[uvOff++] = uv.getX(vi);
+                            outUv[uvOff++] = uv.getY(vi);
+                        }
+                        if (m.parent) m.parent.remove(m);
+                    }
+                    const mergedGeo = new THREE.BufferGeometry();
+                    mergedGeo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+                    mergedGeo.setAttribute('normal', new THREE.BufferAttribute(outNorm, 3));
+                    mergedGeo.setAttribute('uv', new THREE.BufferAttribute(outUv, 2));
+                    const mergedMesh = new THREE.Mesh(mergedGeo, grp.mat);
+                    mergedMesh.castShadow = grp.castShadow;
+                    mergedMesh.receiveShadow = grp.receiveShadow;
+                    rootGroup.add(mergedMesh);
+                });
             }
 
             initSharedAssets() {
@@ -4055,6 +4333,10 @@
                         new THREE.MeshStandardMaterial({ color: 0x42b06f, roughness: 0.75 })
                     ]
                 };
+
+                this.mats.doors = this.tex.doors.map(t => new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }));
+                this.mats.signs = this.tex.signs.map(t => new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }));
+                this.mats.posters = this.tex.posters.map(t => new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
 
                 // Shared Reusable Geometries
                 const starShape = new THREE.Shape();
@@ -4491,10 +4773,7 @@
                 const doorSlots = [];
                 [-4.2, 3.8].forEach((dz, dIdx) => {
                     const doorIdx = (index * 2 + dIdx) % this.tex.doors.length;
-                    const doorMat = new THREE.MeshStandardMaterial({
-                        map: this.tex.doors[doorIdx],
-                        roughness: 0.7
-                    });
+                    const doorMat = this.mats.doors[doorIdx];
 
                     const frameTop = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 1.52), this.mats.woodDark);
                     frameTop.position.set(CORRIDOR_HALF_W - 0.04, 2.58, dz);
@@ -4505,7 +4784,7 @@
                         group.add(jamb);
                     });
 
-                    const roomSign = this.createRoomSignMesh(this.tex.signs[doorIdx]);
+                    const roomSign = this.createRoomSignMesh(this.mats.signs[doorIdx]);
                     roomSign.position.set(CORRIDOR_HALF_W - 0.02, 2.56, dz + 0.88);
                     group.add(roomSign);
 
@@ -4550,10 +4829,7 @@
                 group.add(noticeBoard);
 
                 // Educational School Poster
-                const posterMat = new THREE.MeshStandardMaterial({
-                    map: this.tex.posters[index % this.tex.posters.length],
-                    roughness: 0.8
-                });
+                const posterMat = this.mats.posters[index % this.mats.posters.length];
                 const poster = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.3, 0.96), posterMat);
                 poster.position.set(CORRIDOR_HALF_W - 0.03, 2.45, -6.5);
                 addInkOutline(poster, 0x26201c, 0.48);
@@ -4597,25 +4873,67 @@
                 fanGroup.position.set(0, CORRIDOR_HEIGHT, 0);
                 group.add(fanGroup);
 
-                // 6. Signature Stylized Corridor Obstacles & School Props
+                // 6. Signature Stylized Corridor Obstacles & School Props (batched locally for minimal draw calls)
                 const stackedDesk = this.createStackedDeskMesh();
+                this.batchStaticGroup(stackedDesk);
                 group.add(stackedDesk);
 
                 const chalkCart = this.createRollingChalkboardMesh();
+                this.batchStaticGroup(chalkCart);
                 group.add(chalkCart);
 
                 const plant = this.createPlantMesh();
+                this.batchStaticGroup(plant);
                 group.add(plant);
 
                 const backpack = this.createBackpackMesh(index);
+                this.batchStaticGroup(backpack);
                 group.add(backpack);
 
                 const dustbin = this.createDustbinMesh();
+                this.batchStaticGroup(dustbin);
                 group.add(dustbin);
 
-                // 7. Dynamic Collectibles Container (Stars & Thermal Boost Ring)
+                // 7. Pooled Dynamic Collectibles Container (3 Stars + 1 Air-Push Ring reused on every recycle!)
                 const collectiblesGroup = new THREE.Group();
+                const starPool = [];
+                for (let s = 0; s < 3; s++) {
+                    const starMesh = new THREE.Mesh(this.geos.star, this.mats.starGold);
+                    addInkOutline(starMesh, 0x3b2608, 0.48);
+                    collectiblesGroup.add(starMesh);
+                    starPool.push({ mesh: starMesh, baseY: 0, phase: 0, collected: false });
+                }
+
+                const ringGroup = new THREE.Group();
+                const ringTorus = new THREE.Mesh(this.geos.ring, this.mats.ringTeal);
+                addInkOutline(ringTorus, 0x26201c, 0.45);
+                ringGroup.add(ringTorus);
+                const innerMesh = new THREE.Mesh(this.geos.ringInner, this.mats.ringAirSwirl);
+                ringGroup.add(innerMesh);
+                const chevronGroup = new THREE.Group();
+                const chevronMeshes = [];
+                for (let k = 0; k < 4; k++) {
+                    const ang = (k / 4) * Math.PI * 2;
+                    const chev = new THREE.Mesh(this.geos.ringChevron, this.mats.ringAirSwirl);
+                    chev.position.set(Math.cos(ang) * 1.12, Math.sin(ang) * 1.12, -0.05);
+                    chev.rotation.x = -Math.PI / 2;
+                    chevronGroup.add(chev);
+                    chevronMeshes.push(chev);
+                }
+                ringGroup.add(chevronGroup);
+                collectiblesGroup.add(ringGroup);
+                const ringPool = { mesh: ringGroup, torus: ringTorus, innerMesh, chevronGroup, chevronMeshes, passed: false, isGold: false, rx: 0, ry: 0, rz: 0, phase: 0 };
+
                 group.add(collectiblesGroup);
+
+                // Batch static corridor architecture & ink outlines (skip dynamic/theme-toggled objects)
+                const skipSet = new Set([fanGroup, stackedDesk, chalkCart, plant, backpack, dustbin, collectiblesGroup]);
+                doorSlots.forEach(ds => skipSet.add(ds.pivot));
+                this.lightShaftMeshes.forEach(s => skipSet.add(s));
+                this.floorReflectMeshes.forEach(r => skipSet.add(r));
+                this.lampHaloMeshes.forEach(h => skipSet.add(h));
+                this.batchStaticGroup(group, skipSet);
+                this.batchStaticGroup(bladesPivot);
 
                 return {
                     group,
@@ -4632,6 +4950,8 @@
                     backpack,
                     dustbin,
                     collectiblesGroup,
+                    starPool,
+                    ringPool,
                     obstacles: [],
                     stars: [],
                     ring: null
@@ -4687,14 +5007,13 @@
             }
 
             // Protruding Cartoon Classroom Sign Flag ("RM 104")
-            createRoomSignMesh(signTex) {
+            createRoomSignMesh(signMat) {
                 const g = new THREE.Group();
                 const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.09, 0.09), this.mats.signBracket);
                 bracket.position.set(-0.46, 0, 0);
                 addInkOutline(bracket, 0x2c1642, 0.55);
                 g.add(bracket);
 
-                const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.6 });
                 const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.24, 0.05), signMat);
                 plaque.position.set(-0.52, -0.02, 0);
                 addInkOutline(plaque, 0x1e2e24, 0.6);
@@ -4884,12 +5203,8 @@
             // Populate hazards, open doors, stacked desks, rolling chalkboards, fans, stars & rings
             populateChunkDynamic(chunk, bayNumber) {
                 chunk.obstacles = [];
-                chunk.stars = [];
-                chunk.ring = null;
-
-                while (chunk.collectiblesGroup.children.length > 0) {
-                    chunk.collectiblesGroup.remove(chunk.collectiblesGroup.children[0]);
-                }
+                chunk.stars = chunk.starPool;
+                chunk.ring = chunk.ringPool;
 
                 const diff = DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal;
                 const safeStart = bayNumber === 0;
@@ -5024,49 +5339,32 @@
                     hz: 0.32
                 });
 
-                // 6. Floating Origami Stars leading along the flight line
+                // 6. Floating Origami Stars leading along the flight line (pooled — zero allocations)
                 const starLineX = safeStart ? 0 : clamp(Math.sin(bayNumber * 1.45) * 1.6, -1.9, 1.9);
                 const starBaseY = safeStart ? 2.12 : clamp(1.95 + Math.cos(bayNumber * 1.1) * 0.45, 1.55, 2.75);
                 for (let s = 0; s < 3; s++) {
-                    const starMesh = new THREE.Mesh(this.geos.star, this.mats.starGold);
+                    const entry = chunk.starPool[s];
                     const sx = starLineX + (s - 1) * 0.35;
                     const sy = starBaseY + Math.sin(s * 1.2) * 0.2;
                     const sz = 4.6 - s * 2.1;
-                    starMesh.position.set(sx, sy, sz);
-                    addInkOutline(starMesh, 0x3b2608, 0.48);
-                    chunk.collectiblesGroup.add(starMesh);
-                    chunk.stars.push({
-                        mesh: starMesh,
-                        baseY: sy,
-                        phase: bayNumber * 1.3 + s * 0.9,
-                        collected: false
-                    });
+                    entry.mesh.position.set(sx, sy, sz);
+                    entry.mesh.rotation.y = 0;
+                    entry.mesh.visible = true;
+                    entry.baseY = sy;
+                    entry.phase = bayNumber * 1.3 + s * 0.9;
+                    entry.collected = false;
                 }
 
-                // 7. Floating Air-Push Ring (spawned reliably every bay so players chain air pushes!)
+                // 7. Floating Air-Push Ring (pooled — zero allocations)
                 const isGold = bayNumber >= 2 && bayNumber % 3 === 0;
-                const ringGroup = new THREE.Group();
+                const r = chunk.ringPool;
                 const ringMat = isGold ? this.mats.ringGold : this.mats.ringTeal;
                 const swirlMat = isGold ? this.mats.ringAirGoldSwirl : this.mats.ringAirSwirl;
-
-                const ringTorus = new THREE.Mesh(this.geos.ring, ringMat);
-                addInkOutline(ringTorus, 0x26201c, 0.45);
-                ringGroup.add(ringTorus);
-
-                // Translucent inner swirling wind halo showing "air push"
-                const innerMesh = new THREE.Mesh(this.geos.ringInner, swirlMat);
-                ringGroup.add(innerMesh);
-
-                // 4 orbiting wind chevrons pointing forward along the corridor
-                const chevronGroup = new THREE.Group();
-                for (let k = 0; k < 4; k++) {
-                    const ang = (k / 4) * Math.PI * 2;
-                    const chev = new THREE.Mesh(this.geos.ringChevron, swirlMat);
-                    chev.position.set(Math.cos(ang) * 1.12, Math.sin(ang) * 1.12, -0.05);
-                    chev.rotation.x = -Math.PI / 2;
-                    chevronGroup.add(chev);
+                r.torus.material = ringMat;
+                r.innerMesh.material = swirlMat;
+                for (let k = 0; k < r.chevronMeshes.length; k++) {
+                    r.chevronMeshes[k].material = swirlMat;
                 }
-                ringGroup.add(chevronGroup);
 
                 let rx = safeStart ? 0 : clamp((Math.sin(bayNumber * 1.45) * 1.75) + (Math.random() - 0.5) * 0.6, -2.0, 2.2);
                 let ry = safeStart ? 2.08 : clamp(1.92 + Math.cos(bayNumber * 1.1) * 0.5 + (Math.random() - 0.5) * 0.2, 1.6, 2.75);
@@ -5076,9 +5374,16 @@
                     ry = Math.max(ry, 2.15);
                 }
                 const rz = safeStart ? -3.8 : -0.9;
-                ringGroup.position.set(rx, ry, rz);
-                chunk.collectiblesGroup.add(ringGroup);
-                chunk.ring = { mesh: ringGroup, innerMesh, chevronGroup, passed: false, isGold, rx, ry, rz, phase: bayNumber * 0.9 };
+                r.mesh.position.set(rx, ry, rz);
+                r.mesh.visible = true;
+                r.chevronGroup.rotation.z = 0;
+                r.innerMesh.scale.set(1, 1, 1);
+                r.passed = false;
+                r.isGold = isGold;
+                r.rx = rx;
+                r.ry = ry;
+                r.rz = rz;
+                r.phase = bayNumber * 0.9;
             }
 
             update(dt, elapsed, planeZ) {
@@ -5131,17 +5436,21 @@
                     }
                 }
 
-                // Update misty air particles
+                // Update misty air particles (direct Float32Array writes)
                 if (this.dustPoints) {
                     const posAttr = this.dustPoints.geometry.attributes.position;
-                    for (let i = 0; i < posAttr.count; i++) {
-                        let y = posAttr.getY(i) - 0.14 * dt;
-                        let z = posAttr.getZ(i);
+                    const arr = posAttr.array;
+                    const count = posAttr.count;
+                    const dy = 0.14 * dt;
+                    for (let i = 0; i < count; i++) {
+                        const i3 = i * 3;
+                        let y = arr[i3 + 1] - dy;
+                        let z = arr[i3 + 2];
                         if (y < 0.3) y = CORRIDOR_HEIGHT - 0.5;
                         if (z > planeZ + 6) z = planeZ - 58 - Math.random() * 14;
                         if (z < planeZ - 76) z = planeZ + 4 - Math.random() * 12;
-                        posAttr.setY(i, y);
-                        posAttr.setZ(i, z);
+                        arr[i3 + 1] = y;
+                        arr[i3 + 2] = z;
                     }
                     posAttr.needsUpdate = true;
                 }
@@ -5149,6 +5458,7 @@
                 // Update 3D falling rain streaks outside the corridor windows (only visible in Storm Rush)
                 if (this.rainLines && this.rainLines.visible) {
                     const rAttr = this.rainLines.geometry.attributes.position;
+                    const rArr = rAttr.array;
                     const stormMult = 1.32;
                     for (let i = 0; i < this.rainDrops.length; i++) {
                         const d = this.rainDrops[i];
@@ -5165,9 +5475,13 @@
                             d.z = planeZ + 10 - Math.random() * 10;
                         }
 
-                        const idx = i * 2;
-                        rAttr.setXYZ(idx, d.x, d.y, d.z);
-                        rAttr.setXYZ(idx + 1, d.x, d.y - d.len * 1.28, d.z + d.len * 0.28);
+                        const i6 = i * 6;
+                        rArr[i6] = d.x;
+                        rArr[i6 + 1] = d.y;
+                        rArr[i6 + 2] = d.z;
+                        rArr[i6 + 3] = d.x;
+                        rArr[i6 + 4] = d.y - d.len * 1.28;
+                        rArr[i6 + 5] = d.z + d.len * 0.28;
                     }
                     rAttr.needsUpdate = true;
                 }
@@ -5217,7 +5531,8 @@
                         if (dx * dx + dy * dy + dz * dz < 0.78 * 0.78) {
                             s.collected = true;
                             s.mesh.visible = false;
-                            onStar(new THREE.Vector3(s.mesh.position.x, s.mesh.position.y, c.zCenter + s.mesh.position.z));
+                            this._tmpCollectPos.set(s.mesh.position.x, s.mesh.position.y, c.zCenter + s.mesh.position.z);
+                            onStar(this._tmpCollectPos);
                         }
                     }
 
@@ -5229,7 +5544,8 @@
                             if (dx * dx + dy * dy < 1.38 * 1.38) {
                                 r.passed = true;
                                 r.mesh.visible = false;
-                                onRing(r.isGold, new THREE.Vector3(r.rx, r.ry, c.zCenter + r.rz));
+                                this._tmpCollectPos.set(r.rx, r.ry, c.zCenter + r.rz);
+                                onRing(r.isGold, this._tmpCollectPos);
                             }
                         }
                     }
@@ -5399,6 +5715,9 @@
                 this.aesKey = null;
                 this.sasCode = '';
                 this.ready = false;
+                this.txSeq = 0;
+                this.maxRxSeq = 0;
+                this.rxSeen = new Set();
                 this.encoder = new TextEncoder();
                 this.decoder = new TextDecoder();
             }
@@ -5411,6 +5730,9 @@
             }
 
             b64ToBytes(b64) {
+                if (typeof b64 !== 'string' || b64.length === 0 || b64.length > 6000) {
+                    throw new Error('Invalid base64 payload');
+                }
                 const bin = atob(b64);
                 const out = new Uint8Array(bin.length);
                 for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -5421,6 +5743,9 @@
                 this.ready = false;
                 this.aesKey = null;
                 this.sasCode = '';
+                this.txSeq = 0;
+                this.maxRxSeq = 0;
+                this.rxSeen.clear();
                 this.keyPair = await crypto.subtle.generateKey(
                     { name: 'ECDH', namedCurve: 'P-256' },
                     false,
@@ -5432,7 +5757,16 @@
             }
 
             async deriveSharedSession(peerPubB64, roomCode) {
+                if (typeof peerPubB64 !== 'string' || peerPubB64.length < 80 || peerPubB64.length > 120) {
+                    throw new Error('Invalid peer public key length');
+                }
+                if (!ROOM_CODE_RE.test(String(roomCode || ''))) {
+                    throw new Error('Invalid room code');
+                }
                 const peerRaw = this.b64ToBytes(peerPubB64);
+                if (peerRaw.length !== 65 || peerRaw[0] !== 0x04) {
+                    throw new Error('Invalid P-256 raw public key');
+                }
                 const peerPubKey = await crypto.subtle.importKey(
                     'raw',
                     peerRaw,
@@ -5470,6 +5804,9 @@
                 const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', sasMaterial));
                 const num = (((digest[0] << 24) | (digest[1] << 16) | (digest[2] << 8) | digest[3]) >>> 0) % 1000000;
                 this.sasCode = String(num).padStart(6, '0');
+                this.txSeq = 0;
+                this.maxRxSeq = 0;
+                this.rxSeen = new Set();
                 this.ready = true;
                 return this.sasCode;
             }
@@ -5477,18 +5814,43 @@
             async encryptJson(obj) {
                 if (!this.aesKey) throw new Error('E2EE key not ready');
                 const iv = crypto.getRandomValues(new Uint8Array(12));
-                const plaintext = this.encoder.encode(JSON.stringify(obj));
+                const seq = ++this.txSeq;
+                const payload = Object.assign({}, obj, { _seq: seq });
+                const plaintext = this.encoder.encode(JSON.stringify(payload));
                 const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.aesKey, plaintext);
                 return { e: 1, iv: this.bytesToB64(iv), ct: this.bytesToB64(ct) };
             }
 
             async decryptJson(pkt) {
                 if (!this.aesKey || !pkt || pkt.e !== 1) return null;
+                if (typeof pkt.iv !== 'string' || pkt.iv.length !== 16) return null;
+                if (typeof pkt.ct !== 'string' || pkt.ct.length === 0 || pkt.ct.length > 4096) return null;
                 try {
                     const iv = this.b64ToBytes(pkt.iv);
+                    if (iv.length !== 12) return null;
                     const ct = this.b64ToBytes(pkt.ct);
+                    if (ct.length < 16 || ct.length > 3072) return null;
                     const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, this.aesKey, ct);
-                    return JSON.parse(this.decoder.decode(plainBuf));
+                    const msg = JSON.parse(this.decoder.decode(plainBuf));
+                    if (!msg || typeof msg !== 'object') return null;
+                    if (typeof msg._seq !== 'number' || !Number.isSafeInteger(msg._seq) || msg._seq <= 0) {
+                        return null;
+                    }
+                    // Anti-replay sliding window of 128 packets
+                    if (msg._seq <= this.maxRxSeq - 128 || this.rxSeen.has(msg._seq)) {
+                        return null;
+                    }
+                    this.rxSeen.add(msg._seq);
+                    if (msg._seq > this.maxRxSeq) {
+                        this.maxRxSeq = msg._seq;
+                        if (this.rxSeen.size > 160) {
+                            const cutoff = this.maxRxSeq - 128;
+                            for (const s of this.rxSeen) {
+                                if (s <= cutoff) this.rxSeen.delete(s);
+                            }
+                        }
+                    }
+                    return msg;
                 } catch (_) {
                     return null;
                 }
@@ -5500,6 +5862,9 @@
                 this.aesKey = null;
                 this.sasCode = '';
                 this.ready = false;
+                this.txSeq = 0;
+                this.maxRxSeq = 0;
+                if (this.rxSeen) this.rxSeen.clear();
             }
         }
 
@@ -5550,6 +5915,28 @@
                 this.localBubbleTimer = null;
                 this.remoteBubbleTimer = null;
                 this.audioCtx = null;
+                this._speakingSrc = null;
+                this._speakingAnalyser = null;
+
+                // Reusable projection vectors (zero per-frame allocations)
+                this._tmpRemoteVec = new THREE.Vector3();
+                this._tmpLocalVec = new THREE.Vector3();
+
+                // Security & anti-spam rate limiters
+                this.chatTxLimit = new RateLimiter(800, 5, 10000);       // min 800ms spacing, max 5 msgs / 10s
+                this.chatRxLimit = new RateLimiter(400, 5, 10000);       // drop remote spam bursts
+                this.roomActionLimit = new RateLimiter(2000, 5, 30000);  // create/join: max 5 / 30s, 2s cooldown
+                this.startRaceLimit = new RateLimiter(1000, 3, 10000);
+                this.sasLimit = new RateLimiter(2000, 2, 10000);
+                this.copyLimit = new RateLimiter(1000, 6, 10000);
+                this.pingRxLimit = new RateLimiter(700, 20, 20000);
+                this.helloRxLimit = new RateLimiter(1000, 2, 10000);
+                this.stateRxLimit = new RateLimiter(20, 45, 1000);
+                this.maxChatMessages = 100;
+                this.maxReconnectAttempts = 12;
+                this.createRetries = 0;
+                this.handshakeDone = false;
+                this._chatHintTimer = null;
 
                 this.bindDOM();
                 this.setupNetworkListeners();
@@ -5558,14 +5945,18 @@
             getOrCreateClientId() {
                 try {
                     let cid = sessionStorage.getItem('ppr_mp_client_id');
-                    if (!cid) {
+                    if (!cid || !CLIENT_ID_RE.test(cid)) {
                         const buf = crypto.getRandomValues(new Uint8Array(8));
                         cid = Array.from(buf, b => b.toString(16).padStart(2, '0')).join('');
                         sessionStorage.setItem('ppr_mp_client_id', cid);
                     }
                     return cid;
                 } catch (_) {
-                    return String(Math.random()).slice(2, 14);
+                    const buf = new Uint8Array(8);
+                    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+                        crypto.getRandomValues(buf);
+                    }
+                    return Array.from(buf, b => b.toString(16).padStart(2, '0')).join('');
                 }
             }
 
@@ -5597,7 +5988,9 @@
                     setupPanel: document.getElementById('mp-setup-panel'),
                     roomPanel: document.getElementById('mp-room-panel'),
                     usernameInput: document.getElementById('mp-username-input'),
+                    usernameCount: document.getElementById('mp-username-count'),
                     joinCodeInput: document.getElementById('mp-join-code-input'),
+                    joinCodeCount: document.getElementById('mp-join-code-count'),
                     setupErr: document.getElementById('mp-setup-error'),
                     roomErr: document.getElementById('mp-room-error'),
                     roomCodeDisplay: document.getElementById('mp-room-code-display'),
@@ -5627,6 +6020,10 @@
                     chatLog: document.getElementById('mp-chat-log'),
                     chatForm: document.getElementById('mp-chat-form'),
                     chatInput: document.getElementById('mp-chat-input'),
+                    btnChatSend: document.getElementById('btn-mp-chat-send'),
+                    chatRateHint: document.getElementById('mp-chat-rate-hint'),
+                    chatCount: document.getElementById('mp-chat-count'),
+                    quickChips: Array.from(document.querySelectorAll('.mp-quick-chip')),
                     remoteAudio: document.getElementById('mp-remote-audio'),
 
                     localLabel: document.getElementById('mp-local-label'),
@@ -5638,10 +6035,41 @@
                     remoteSpeakDot: document.getElementById('mp-remote-speak-dot')
                 };
 
+                const updateCounter = (el, len, max) => {
+                    if (!el) return;
+                    el.textContent = `${len}/${max}`;
+                    el.classList.toggle('at-limit', len >= max);
+                };
+
                 try {
-                    const savedName = localStorage.getItem('ppr_mp_username');
+                    const savedName = sanitizeUsername(localStorage.getItem('ppr_mp_username') || '');
                     if (savedName) this.dom.usernameInput.value = savedName;
                 } catch (_) {}
+                updateCounter(this.dom.usernameCount, this.dom.usernameInput.value.length, MAX_USERNAME_LEN);
+                updateCounter(this.dom.joinCodeCount, this.dom.joinCodeInput.value.length, ROOM_CODE_LEN);
+                updateCounter(this.dom.chatCount, this.dom.chatInput.value.length, MAX_CHAT_LEN);
+
+                // Live sanitization + strict length caps on every input field
+                this.dom.usernameInput.addEventListener('input', () => {
+                    const raw = this.dom.usernameInput.value;
+                    const cleaned = raw.replace(CTRL_BIDI_RE, '').replace(/[^\p{L}\p{M}\p{N} ._-]/gu, '').slice(0, MAX_USERNAME_LEN);
+                    if (raw !== cleaned) this.dom.usernameInput.value = cleaned;
+                    updateCounter(this.dom.usernameCount, cleaned.length, MAX_USERNAME_LEN);
+                });
+
+                this.dom.joinCodeInput.addEventListener('input', () => {
+                    const raw = this.dom.joinCodeInput.value;
+                    const cleaned = sanitizeRoomCode(raw);
+                    if (raw !== cleaned) this.dom.joinCodeInput.value = cleaned;
+                    updateCounter(this.dom.joinCodeCount, cleaned.length, ROOM_CODE_LEN);
+                });
+
+                this.dom.chatInput.addEventListener('input', () => {
+                    const raw = this.dom.chatInput.value;
+                    const cleaned = raw.replace(CTRL_BIDI_RE, '').slice(0, MAX_CHAT_LEN);
+                    if (raw !== cleaned) this.dom.chatInput.value = cleaned;
+                    updateCounter(this.dom.chatCount, cleaned.length, MAX_CHAT_LEN);
+                });
 
                 document.getElementById('btn-mp-open').addEventListener('click', () => {
                     this.game.audio.init();
@@ -5655,6 +6083,8 @@
                 this.dom.btnHudLeave.addEventListener('click', () => this.leaveRoom(true));
 
                 this.dom.btnVerifySas.addEventListener('click', () => {
+                    if (!this.connected || !this.crypto.ready || this.sasVerified) return;
+                    if (!this.sasLimit.check().ok) return;
                     this.sasVerified = true;
                     this.dom.btnVerifySas.textContent = 'Verified 🔒';
                     this.sendEncrypted({ type: 'sas_ok' });
@@ -5663,6 +6093,7 @@
 
                 this.dom.btnStartRace.addEventListener('click', () => {
                     if (this.role === 'host' && this.connected && this.crypto.ready) {
+                        if (!this.startRaceLimit.check().ok) return;
                         this.sendEncrypted({ type: 'start', diff: this.game.difficulty });
                         this.dom.lobby.classList.remove('active');
                         this.game.startRun();
@@ -5688,16 +6119,16 @@
                     if (this.updateViewportVars) this.updateViewportVars();
                 });
 
-                document.querySelectorAll('.mp-quick-chip').forEach(ch => {
+                this.dom.quickChips.forEach(ch => {
                     ch.addEventListener('click', () => this.sendChat(ch.dataset.msg));
                 });
 
                 this.dom.chatForm.addEventListener('submit', (e) => {
                     e.preventDefault();
-                    const txt = this.dom.chatInput.value.trim();
-                    if (txt) {
-                        this.sendChat(txt);
+                    const txt = sanitizeText(this.dom.chatInput.value, MAX_CHAT_LEN);
+                    if (txt && this.sendChat(txt)) {
                         this.dom.chatInput.value = '';
+                        updateCounter(this.dom.chatCount, 0, MAX_CHAT_LEN);
                     }
                     if (this.updateViewportVars) this.updateViewportVars();
                 });
@@ -5873,17 +6304,22 @@
             tryAutoRejoin() {
                 try {
                     const raw = sessionStorage.getItem('ppr_mp_active_session');
-                    if (!raw) return;
+                    if (!raw || raw.length > 512) return;
                     const s = JSON.parse(raw);
-                    if (s && s.role === 'guest' && s.roomCode && s.username && typeof Peer !== 'undefined') {
-                        this.username = s.username;
-                        this.dom.usernameInput.value = s.username;
-                        this.roomCode = s.roomCode;
+                    const safeCode = s ? sanitizeRoomCode(s.roomCode) : '';
+                    const safeName = s ? sanitizeUsername(s.username) : '';
+                    if (s && s.role === 'guest' && ROOM_CODE_RE.test(safeCode) && safeName.length >= MIN_USERNAME_LEN && typeof Peer !== 'undefined') {
+                        this.username = safeName;
+                        this.dom.usernameInput.value = safeName;
+                        if (this.dom.usernameCount) {
+                            this.dom.usernameCount.textContent = `${safeName.length}/${MAX_USERNAME_LEN}`;
+                        }
+                        this.roomCode = safeCode;
                         this.role = 'guest';
                         this.intentionalClose = false;
                         this.showRoomPanel();
                         this.updateStatus('reconnecting', 'Rejoining room...');
-                        this.connectAsGuest(s.roomCode);
+                        this.connectAsGuest(safeCode);
                     }
                 } catch (_) {}
             }
@@ -5919,9 +6355,14 @@
             }
 
             validateUsername() {
-                const name = this.dom.usernameInput.value.trim();
-                if (name.length < 2) {
-                    this.dom.setupErr.textContent = 'Username required (at least 2 letters).';
+                const name = sanitizeUsername(this.dom.usernameInput.value, MAX_USERNAME_LEN);
+                this.dom.usernameInput.value = name;
+                if (this.dom.usernameCount) {
+                    this.dom.usernameCount.textContent = `${name.length}/${MAX_USERNAME_LEN}`;
+                    this.dom.usernameCount.classList.toggle('at-limit', name.length >= MAX_USERNAME_LEN);
+                }
+                if (name.length < MIN_USERNAME_LEN) {
+                    this.dom.setupErr.textContent = `Username required (${MIN_USERNAME_LEN}–${MAX_USERNAME_LEN} letters/numbers).`;
                     this.dom.usernameInput.focus();
                     return null;
                 }
@@ -5940,7 +6381,7 @@
                 this.dom.btnMicToggle.style.display = this.callActive ? 'inline-flex' : 'none';
             }
 
-            async createRoom() {
+            async createRoom(isRetry = false) {
                 if (typeof Peer === 'undefined') {
                     this.dom.setupErr.textContent = 'Couldn’t connect right now. Check your internet.';
                     return;
@@ -5948,8 +6389,19 @@
                 const name = this.validateUsername();
                 if (!name) return;
 
+                if (!isRetry) {
+                    const rl = this.roomActionLimit.check();
+                    if (!rl.ok) {
+                        this.dom.setupErr.textContent = `Please wait ${Math.ceil(rl.retryMs / 1000)}s before creating another room.`;
+                        return;
+                    }
+                    this.createRetries = 0;
+                }
+                this.dom.setupErr.textContent = '';
+
                 this.cleanupPeer();
                 this.intentionalClose = false;
+                this.handshakeDone = false;
                 this.username = name;
                 this.role = 'host';
                 this.roomCode = this.generateRoomCode();
@@ -5962,15 +6414,19 @@
                 // Opaque room-based ID — username NEVER sent to signaling server
                 this.peer = new Peer('ppr10-' + this.roomCode, this.getPeerConfig());
                 this.peer.on('open', () => {
+                    this.createRetries = 0;
                     this.updateStatus('waiting', 'Waiting for Player 2...');
                     this.addSystemChat('Room created. Share the 10-char code!');
                 });
                 this.peer.on('connection', (incoming) => {
-                    // Strict 2-player cap: allow only if empty or same client reconnecting
-                    if (this.conn && this.conn.open && incoming.metadata && incoming.metadata.clientId !== this.remoteClientId) {
+                    // Strict 2-player cap: missing or mismatched clientId is rejected when occupied
+                    const incomingCid = (incoming.metadata && typeof incoming.metadata.clientId === 'string' && CLIENT_ID_RE.test(incoming.metadata.clientId))
+                        ? incoming.metadata.clientId
+                        : '';
+                    if (this.conn && this.conn.open && (!incomingCid || incomingCid !== this.remoteClientId)) {
                         incoming.on('open', () => {
-                            incoming.send({ type: 'full' });
-                            setTimeout(() => incoming.close(), 150);
+                            try { incoming.send({ type: 'full' }); } catch (_) {}
+                            setTimeout(() => { try { incoming.close(); } catch (_) {} }, 150);
                         });
                         return;
                     }
@@ -5986,11 +6442,12 @@
                     }
                 });
                 this.peer.on('error', (err) => {
-                    if (err && err.type === 'unavailable-id') {
-                        this.roomCode = this.generateRoomCode();
-                        this.createRoom();
+                    if (err && err.type === 'unavailable-id' && this.createRetries < 3) {
+                        this.createRetries++;
+                        this.createRoom(true);
                     } else {
-                        this.dom.roomErr.textContent = 'Connection error: ' + (err.type || 'network');
+                        const errType = String((err && err.type) || 'network').slice(0, 40);
+                        this.dom.roomErr.textContent = 'Connection error: ' + errType;
                     }
                 });
             }
@@ -6002,13 +6459,28 @@
                 }
                 const name = this.validateUsername();
                 if (!name) return;
-                const code = this.dom.joinCodeInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-                if (code.length !== 10) {
-                    this.dom.setupErr.textContent = 'Enter a valid 10-character room code.';
+                const code = sanitizeRoomCode(this.dom.joinCodeInput.value);
+                this.dom.joinCodeInput.value = code;
+                if (this.dom.joinCodeCount) {
+                    this.dom.joinCodeCount.textContent = `${code.length}/${ROOM_CODE_LEN}`;
+                    this.dom.joinCodeCount.classList.toggle('at-limit', code.length >= ROOM_CODE_LEN);
+                }
+                if (!ROOM_CODE_RE.test(code)) {
+                    this.dom.setupErr.textContent = 'Enter a valid 10-character room code (A–Z, 2–9).';
+                    this.dom.joinCodeInput.focus();
                     return;
                 }
+                const rl = this.roomActionLimit.check();
+                if (!rl.ok) {
+                    this.dom.setupErr.textContent = `Too many attempts. Wait ${Math.ceil(rl.retryMs / 1000)}s.`;
+                    return;
+                }
+                this.dom.setupErr.textContent = '';
+
                 this.cleanupPeer();
                 this.intentionalClose = false;
+                this.handshakeDone = false;
+                this.reconnectAttempt = 0;
                 this.username = name;
                 this.role = 'guest';
                 this.roomCode = code;
@@ -6022,7 +6494,8 @@
                 await this.crypto.generateKeys();
 
                 // Completely random opaque peer ID — zero username leak
-                const opaqueId = 'ppr-g-' + this.clientId + '-' + Math.floor(Math.random() * 9999);
+                const randBuf = crypto.getRandomValues(new Uint16Array(1));
+                const opaqueId = 'ppr-g-' + this.clientId + '-' + String(randBuf[0]);
                 this.peer = new Peer(opaqueId, this.getPeerConfig());
 
                 this.peer.on('open', () => {
@@ -6044,7 +6517,8 @@
                         this.updateStatus('reconnecting', 'Room unreachable...');
                         this.scheduleReconnect();
                     } else {
-                        this.dom.roomErr.textContent = 'Error: ' + (err.type || 'network');
+                        const errType = String((err && err.type) || 'network').slice(0, 40);
+                        this.dom.roomErr.textContent = 'Error: ' + errType;
                         this.scheduleReconnect();
                     }
                 });
@@ -6053,6 +6527,7 @@
             setupDataConnection(conn) {
                 this.conn = conn;
                 this.sasVerified = false;
+                this.handshakeDone = false;
                 this.dom.btnVerifySas.textContent = 'Codes Match ✓';
 
                 conn.on('open', async () => {
@@ -6079,27 +6554,40 @@
                         return;
                     }
                     if (raw.type === 'ecdh_pub' && raw.pub) {
-                        this.remoteClientId = raw.clientId || '';
-                        const sas = await this.crypto.deriveSharedSession(raw.pub, this.roomCode);
-                        const formatted = sas.slice(0, 3) + ' ' + sas.slice(3);
-                        this.dom.sasCodeDisplay.textContent = formatted;
-                        this.dom.sasBox.style.display = 'block';
-                        this.dom.hudSas.textContent = formatted;
-                        this.dom.hudSasPill.style.display = 'inline-flex';
-                        this.connected = true;
-                        this.lastPongAt = Date.now();
-                        this.updateStatus('connected', 'Connected');
-                        this.dom.btnLobbyCall.disabled = false;
-                        this.dom.btnLobbyChat.disabled = false;
-                        this.dom.btnStartRace.disabled = (this.role !== 'host');
+                        // Prevent mid-session ECDH re-keying attacks
+                        if (this.handshakeDone || this.crypto.ready) return;
+                        try {
+                            const cid = (typeof raw.clientId === 'string' && CLIENT_ID_RE.test(raw.clientId)) ? raw.clientId : '';
+                            if (this.role === 'host' && !cid) {
+                                conn.close();
+                                return;
+                            }
+                            this.remoteClientId = cid;
+                            const sas = await this.crypto.deriveSharedSession(raw.pub, this.roomCode);
+                            this.handshakeDone = true;
+                            const formatted = sas.slice(0, 3) + ' ' + sas.slice(3);
+                            this.dom.sasCodeDisplay.textContent = formatted;
+                            this.dom.sasBox.style.display = 'block';
+                            this.dom.hudSas.textContent = formatted;
+                            this.dom.hudSasPill.style.display = 'inline-flex';
+                            this.connected = true;
+                            this.lastPongAt = Date.now();
+                            this.updateStatus('connected', 'Connected');
+                            this.dom.btnLobbyCall.disabled = false;
+                            this.dom.btnLobbyChat.disabled = false;
+                            this.dom.btnStartRace.disabled = (this.role !== 'host');
 
-                        // Now that AES-GCM-256 is active, send our encrypted username!
-                        await this.sendEncrypted({ type: 'hello', name: this.username });
-                        this.startHeartbeat();
-                        this.addSystemChat('Connected! Match code: ' + formatted);
+                            // Now that AES-GCM-256 is active, send our encrypted username!
+                            await this.sendEncrypted({ type: 'hello', name: this.username });
+                            this.startHeartbeat();
+                            this.addSystemChat('Connected! Match code: ' + formatted);
+                        } catch (_) {
+                            this.dom.roomErr.textContent = 'Secure handshake failed.';
+                            try { conn.close(); } catch (_) {}
+                        }
                         return;
                     }
-                    if (raw.e === 1) {
+                    if (raw.e === 1 && this.handshakeDone) {
                         const msg = await this.crypto.decryptJson(raw);
                         if (msg) this.handleEncryptedMessage(msg);
                     }
@@ -6107,6 +6595,7 @@
 
                 conn.on('close', () => {
                     this.connected = false;
+                    this.handshakeDone = false;
                     this.stopHeartbeat();
                     this.remoteState.active = false;
                     if (this.intentionalClose) return;
@@ -6134,55 +6623,72 @@
             }
 
             handleEncryptedMessage(msg) {
+                if (!msg || typeof msg.type !== 'string') return;
                 switch (msg.type) {
-                    case 'hello':
-                        this.remoteName = String(msg.name || 'Friend').slice(0, 16);
+                    case 'hello': {
+                        if (!this.helloRxLimit.check().ok) return;
+                        const safeName = sanitizeUsername(msg.name, MAX_USERNAME_LEN) || 'Friend';
+                        this.remoteName = safeName;
                         this.dom.p2Label.textContent = this.remoteName;
                         this.dom.p2Badge.textContent = '✓ Joined';
                         this.dom.p2Badge.style.color = 'var(--chalk-green)';
                         this.dom.remoteNameTag.textContent = this.remoteName;
                         this.addSystemChat(`${this.remoteName} joined the room.`);
                         break;
+                    }
                     case 'sas_ok':
+                        if (!this.sasLimit.check().ok) return;
                         this.addSystemChat(`${this.remoteName || 'Your friend'} confirmed the match code ✓`);
                         break;
                     case 'ping':
-                        this.sendEncrypted({ type: 'pong', t: msg.t });
+                        if (!this.pingRxLimit.check().ok) return;
+                        if (typeof msg.t === 'number' && Number.isFinite(msg.t)) {
+                            this.sendEncrypted({ type: 'pong', t: msg.t });
+                        }
                         break;
                     case 'pong':
                         this.lastPongAt = Date.now();
-                        this.pingMs = Math.max(1, Date.now() - (msg.t || Date.now()));
+                        if (typeof msg.t === 'number' && Number.isFinite(msg.t)) {
+                            this.pingMs = clamp(Math.round(Date.now() - msg.t), 1, 9999);
+                        }
                         if (this.connected) {
                             this.updateStatus('connected', `${this.pingMs} ms`);
                         }
                         break;
-                    case 'chat':
-                        if (msg.text) {
-                            this.appendChat(this.remoteName || 'Friend', msg.text, false);
-                            this.showSpeechBubble(false, msg.text);
+                    case 'chat': {
+                        if (!this.chatRxLimit.check().ok) return;
+                        const clean = sanitizeText(msg.text, MAX_CHAT_LEN);
+                        if (clean) {
+                            this.appendChat(this.remoteName || 'Friend', clean, false);
+                            this.showSpeechBubble(false, clean);
                         }
                         break;
+                    }
                     case 'start':
+                        // Only the Host is authorized to start a race
+                        if (this.role !== 'guest') return;
                         this.dom.lobby.classList.remove('active');
-                        if (msg.diff && DIFFICULTIES[msg.diff]) {
+                        if (msg.diff && Object.prototype.hasOwnProperty.call(DIFFICULTIES, msg.diff)) {
                             this.game.applyTheme(msg.diff);
                         }
                         this.game.startRun();
                         break;
                     case 'state':
+                        if (!this.stateRxLimit.check().ok) return;
                         this.remoteState.active = true;
-                        this.remoteState.targetX = Number(msg.x) || 0;
-                        this.remoteState.targetY = Number(msg.y) || 2;
-                        this.remoteState.targetZ = Number(msg.z) || 0;
-                        this.remoteState.targetPitch = Number(msg.p) || 0;
-                        this.remoteState.targetYaw = Number(msg.yw) || 0;
-                        this.remoteState.targetRoll = Number(msg.r) || 0;
-                        this.remoteState.dist = Number(msg.d) || 0;
-                        this.remoteState.score = Number(msg.s) || 0;
+                        this.remoteState.targetX = clamp(safeFinite(msg.x, 0), -10, 10);
+                        this.remoteState.targetY = clamp(safeFinite(msg.y, 2), -2, 10);
+                        this.remoteState.targetZ = clamp(safeFinite(msg.z, 0), -1000000, 100);
+                        this.remoteState.targetPitch = clamp(safeFinite(msg.p, 0), -Math.PI, Math.PI);
+                        this.remoteState.targetYaw = clamp(safeFinite(msg.yw, 0), -Math.PI, Math.PI);
+                        this.remoteState.targetRoll = clamp(safeFinite(msg.r, 0), -Math.PI, Math.PI);
+                        this.remoteState.dist = clamp(Math.round(safeFinite(msg.d, 0)), 0, 10000000);
+                        this.remoteState.score = clamp(Math.round(safeFinite(msg.s, 0)), 0, 100000000);
                         break;
                     case 'leave':
                         this.addSystemChat(`${this.remoteName || 'Peer'} left the room.`);
                         this.connected = false;
+                        this.handshakeDone = false;
                         this.remoteState.active = false;
                         this.dom.p2Label.textContent = 'Waiting for Player 2...';
                         this.dom.p2Badge.textContent = 'Left';
@@ -6221,6 +6727,11 @@
             scheduleReconnect(forcedDelay) {
                 if (this.intentionalClose || this.role !== 'guest' || !this.roomCode) return;
                 clearTimeout(this.reconnectTimer);
+                if (this.reconnectAttempt >= this.maxReconnectAttempts) {
+                    this.dom.roomErr.textContent = 'Could not reach room after multiple attempts. Tap Leave to try again.';
+                    this.updateStatus('closed', 'Connection Lost');
+                    return;
+                }
                 const delay = forcedDelay || Math.min(6000, 1000 * Math.pow(1.6, this.reconnectAttempt));
                 this.reconnectAttempt++;
                 this.reconnectTimer = setTimeout(() => {
@@ -6250,37 +6761,70 @@
                 });
             }
 
+            showChatCooldown(retryMs) {
+                const secs = Math.max(1, Math.ceil(retryMs / 1000));
+                if (this.dom.chatRateHint) {
+                    this.dom.chatRateHint.textContent = `Slow down! Wait ${secs}s`;
+                    this.dom.chatRateHint.classList.add('warn');
+                }
+                if (this.dom.btnChatSend) this.dom.btnChatSend.disabled = true;
+                if (this.dom.quickChips) this.dom.quickChips.forEach(c => { c.disabled = true; });
+                clearTimeout(this._chatHintTimer);
+                this._chatHintTimer = setTimeout(() => {
+                    if (this.dom.chatRateHint) {
+                        this.dom.chatRateHint.textContent = '';
+                        this.dom.chatRateHint.classList.remove('warn');
+                    }
+                    if (this.dom.btnChatSend) this.dom.btnChatSend.disabled = false;
+                    if (this.dom.quickChips) this.dom.quickChips.forEach(c => { c.disabled = false; });
+                }, Math.min(Math.max(retryMs, 250), 10000));
+            }
+
             sendChat(text) {
-                const clean = String(text || '').trim().slice(0, 80);
-                if (!clean) return;
+                const clean = sanitizeText(text, MAX_CHAT_LEN);
+                if (!clean) return false;
+                const rl = this.chatTxLimit.check();
+                if (!rl.ok) {
+                    this.showChatCooldown(rl.retryMs);
+                    return false;
+                }
                 this.appendChat(this.username || 'You', clean, true);
                 this.showSpeechBubble(true, clean);
                 this.sendEncrypted({ type: 'chat', text: clean });
+                return true;
+            }
+
+            trimChatLog() {
+                while (this.dom.chatLog.children.length > this.maxChatMessages) {
+                    this.dom.chatLog.removeChild(this.dom.chatLog.firstChild);
+                }
             }
 
             appendChat(sender, text, isMine) {
                 const el = document.createElement('div');
                 el.className = 'mp-msg' + (isMine ? ' mine' : '');
                 const b = document.createElement('strong');
-                b.textContent = sender + ': ';
+                b.textContent = sanitizeUsername(sender, MAX_USERNAME_LEN) + ': ';
                 el.appendChild(b);
-                el.appendChild(document.createTextNode(text));
+                el.appendChild(document.createTextNode(sanitizeText(text, MAX_CHAT_LEN)));
                 this.dom.chatLog.appendChild(el);
+                this.trimChatLog();
                 this.dom.chatLog.scrollTop = this.dom.chatLog.scrollHeight;
             }
 
             addSystemChat(text) {
                 const el = document.createElement('div');
                 el.className = 'mp-msg sys';
-                el.textContent = text;
+                el.textContent = sanitizeText(text, 140);
                 this.dom.chatLog.appendChild(el);
+                this.trimChatLog();
                 this.dom.chatLog.scrollTop = this.dom.chatLog.scrollHeight;
             }
 
             showSpeechBubble(isLocal, text) {
                 const bubble = isLocal ? this.dom.localBubble : this.dom.remoteBubble;
                 const container = isLocal ? this.dom.localLabel : this.dom.remoteLabel;
-                bubble.textContent = text;
+                bubble.textContent = sanitizeText(text, MAX_CHAT_LEN);
                 bubble.style.display = 'block';
                 container.style.display = 'flex';
                 if (isLocal) {
@@ -6312,6 +6856,11 @@
             }
 
             async handleIncomingCall(call) {
+                // Only answer calls from the authenticated room peer (prevents unsolicited mic activation)
+                if (!this.connected || !this.crypto.ready || !this.conn || !call || call.peer !== this.conn.peer) {
+                    try { if (call) call.close(); } catch (_) {}
+                    return;
+                }
                 try {
                     if (!this.localStream) {
                         this.localStream = await navigator.mediaDevices.getUserMedia({
@@ -6323,7 +6872,7 @@
                     this.attachMediaCall(call);
                     this.addSystemChat('Voice chat connected 🎧');
                 } catch (_) {
-                    call.close();
+                    try { call.close(); } catch (_) {}
                     this.addSystemChat('Incoming call declined (no mic).');
                 }
             }
@@ -6351,10 +6900,13 @@
                     const AC = window.AudioContext || window.webkitAudioContext;
                     if (!AC) return;
                     if (!this.audioCtx) this.audioCtx = new AC();
-                    const src = this.audioCtx.createMediaStreamSource(stream);
-                    const analyser = this.audioCtx.createAnalyser();
-                    analyser.fftSize = 256;
-                    src.connect(analyser);
+                    if (this._speakingSrc) { try { this._speakingSrc.disconnect(); } catch (_) {} }
+                    if (this._speakingAnalyser) { try { this._speakingAnalyser.disconnect(); } catch (_) {} }
+                    this._speakingSrc = this.audioCtx.createMediaStreamSource(stream);
+                    this._speakingAnalyser = this.audioCtx.createAnalyser();
+                    this._speakingAnalyser.fftSize = 256;
+                    this._speakingSrc.connect(this._speakingAnalyser);
+                    const analyser = this._speakingAnalyser;
                     const data = new Uint8Array(analyser.frequencyBinCount);
                     clearInterval(this.speakingTimer);
                     this.speakingTimer = setInterval(() => {
@@ -6383,7 +6935,10 @@
                     this.localStream.getTracks().forEach(t => t.stop());
                     this.localStream = null;
                 }
+                if (this._speakingSrc) { try { this._speakingSrc.disconnect(); } catch (_) {} this._speakingSrc = null; }
+                if (this._speakingAnalyser) { try { this._speakingAnalyser.disconnect(); } catch (_) {} this._speakingAnalyser = null; }
                 clearInterval(this.speakingTimer);
+                this.speakingTimer = null;
                 this.isRemoteSpeaking = false;
                 this.callActive = false;
                 this.dom.remoteAudio.srcObject = null;
@@ -6395,11 +6950,15 @@
 
             copyRoomCode() {
                 if (!this.roomCode) return;
+                if (!this.copyLimit.check().ok) return;
                 try {
-                    navigator.clipboard.writeText(this.roomCode);
-                    const btn = document.getElementById('btn-mp-copy-code');
-                    btn.textContent = 'Copied!';
-                    setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+                    navigator.clipboard.writeText(this.roomCode).then(() => {
+                        const btn = document.getElementById('btn-mp-copy-code');
+                        if (btn) {
+                            btn.textContent = 'Copied!';
+                            setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+                        }
+                    }).catch(() => {});
                 } catch (_) {}
             }
 
@@ -6428,12 +6987,12 @@
                     remotePlaneMesh.rotation.order = 'YXZ';
                     remotePlaneMesh.rotation.set(this.remoteState.pitch, this.remoteState.yaw, this.remoteState.roll);
 
-                    // Project remote plane 3D position -> screen space for avatar name + speech bubble
-                    const v = new THREE.Vector3(this.remoteState.x, this.remoteState.y + 0.52, this.remoteState.z);
+                    // Project remote plane 3D position -> screen space (reuse _tmpRemoteVec)
+                    const v = this._tmpRemoteVec.set(this.remoteState.x, this.remoteState.y + 0.52, this.remoteState.z);
                     v.project(camera);
                     if (v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1) {
-                        const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
-                        const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+                        const sx = Math.round((v.x * 0.5 + 0.5) * window.innerWidth);
+                        const sy = Math.round((-v.y * 0.5 + 0.5) * window.innerHeight);
                         this.dom.remoteLabel.style.left = `${sx}px`;
                         this.dom.remoteLabel.style.top = `${sy}px`;
                         this.dom.remoteLabel.style.display = 'flex';
@@ -6446,24 +7005,24 @@
                         this.dom.remoteLabel.style.display = 'none';
                     }
                 } else {
-                    remotePlaneMesh.visible = false;
-                    if (this.dom.remoteBubble.style.display !== 'block') {
+                    if (remotePlaneMesh.visible) remotePlaneMesh.visible = false;
+                    if (this.dom.remoteBubble.style.display !== 'block' && this.dom.remoteLabel.style.display !== 'none') {
                         this.dom.remoteLabel.style.display = 'none';
                     }
                 }
 
-                // Local player speech bubble above their own plane
+                // Local player speech bubble above their own plane (reuse _tmpLocalVec)
                 if (this.dom.localBubble.style.display === 'block' && localPlaneMesh && localPlaneMesh.visible) {
-                    const lv = new THREE.Vector3(localPlaneMesh.position.x, localPlaneMesh.position.y + 0.55, localPlaneMesh.position.z);
+                    const lv = this._tmpLocalVec.set(localPlaneMesh.position.x, localPlaneMesh.position.y + 0.55, localPlaneMesh.position.z);
                     lv.project(camera);
-                    this.dom.localLabel.style.left = `${clamp((lv.x * 0.5 + 0.5) * window.innerWidth, 90, window.innerWidth - 90)}px`;
-                    this.dom.localLabel.style.top = `${clamp((-lv.y * 0.5 + 0.5) * window.innerHeight, 60, window.innerHeight - 90)}px`;
+                    this.dom.localLabel.style.left = `${Math.round(clamp((lv.x * 0.5 + 0.5) * window.innerWidth, 90, window.innerWidth - 90))}px`;
+                    this.dom.localLabel.style.top = `${Math.round(clamp((-lv.y * 0.5 + 0.5) * window.innerHeight, 60, window.innerHeight - 90))}px`;
                     this.dom.localLabel.style.display = 'flex';
                 } else if (this.dom.localBubble.style.display === 'block') {
                     this.dom.localLabel.style.left = '50%';
                     this.dom.localLabel.style.top = '30%';
                     this.dom.localLabel.style.display = 'flex';
-                } else {
+                } else if (this.dom.localLabel.style.display !== 'none') {
                     this.dom.localLabel.style.display = 'none';
                 }
             }
@@ -6471,6 +7030,7 @@
             cleanupPeer(keepRoomCode = false) {
                 this.stopHeartbeat();
                 this.endVoiceCall(true);
+                clearTimeout(this._chatHintTimer);
                 if (this.conn) {
                     try { this.conn.close(); } catch (_) {}
                     this.conn = null;
@@ -6480,8 +7040,13 @@
                     this.peer = null;
                 }
                 this.connected = false;
+                this.handshakeDone = false;
                 if (!keepRoomCode) {
                     this.crypto.reset();
+                    this.chatRxLimit.reset();
+                    this.helloRxLimit.reset();
+                    this.pingRxLimit.reset();
+                    this.stateRxLimit.reset();
                 }
             }
 
@@ -6554,6 +7119,8 @@
                 this.elapsed = 0;
 
                 this.confettiParticles = [];
+                this._tmpCamTarget = new THREE.Vector3();
+                this._hudCache = {};
             }
 
             cacheDOM() {
@@ -6801,6 +7368,13 @@
             initFlightTrail() {
                 // Silky feathered 3D wingtip airflow ribbon strips on both sides of the paper rocket
                 this.trailLen = 24;
+                this._trailT = new Float32Array(this.trailLen);
+                this._trailProfile = new Float32Array(this.trailLen);
+                for (let i = 0; i < this.trailLen; i++) {
+                    const t = i / (this.trailLen - 1);
+                    this._trailT[i] = t;
+                    this._trailProfile[i] = Math.sin(Math.pow(t, 0.5) * Math.PI) * 0.85 + (1 - t) * 0.30;
+                }
                 this.trailTex = this.texFactory.createAirflowRibbonTexture();
                 this._sideVec = new THREE.Vector3();
                 this._upVec = new THREE.Vector3();
@@ -6971,9 +7545,9 @@
                     const posAttr = r.geo.attributes.position;
                     for (let i = 0; i < this.trailLen; i++) {
                         const s = samples[i];
-                        const t = i / (this.trailLen - 1);
-                        // Feather profile: sleek at wingtip, billows outward gracefully, tapers softly at end
-                        const profile = Math.sin(Math.pow(t, 0.5) * Math.PI) * 0.85 + (1 - t) * 0.30;
+                        const t = this._trailT[i];
+                        // Precomputed feather profile: sleek at wingtip, billows outward gracefully, tapers softly at end
+                        const profile = this._trailProfile[i];
                         const sway = Math.sin(timeSec * 12 + i * 0.65 + rIdx * 1.4) * 0.018 * t;
                         const halfW = r.baseWidth * profile * widthScale;
 
@@ -7158,8 +7732,9 @@
                 window.addEventListener('resize', () => this.onResize());
 
                 window.addEventListener('keydown', (e) => {
-                    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+                    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) return;
                     this.keys[e.code] = true;
+                    if (e.repeat) return;
                     if (e.code === 'Escape' || e.code === 'KeyP') {
                         if (this.state === 'FLYING') this.pauseGame();
                         else if (this.state === 'PAUSED') this.resumeGame();
@@ -7446,6 +8021,9 @@
             }
 
             showPopup(text, color = '#fffef9') {
+                while (this.dom.popupContainer.children.length >= 6) {
+                    this.dom.popupContainer.removeChild(this.dom.popupContainer.firstChild);
+                }
                 const el = document.createElement('div');
                 el.className = 'score-popup';
                 el.style.color = color;
@@ -7489,7 +8067,8 @@
                     this.updateDynamicLights(dt, z);
                 } else if (this.state === 'LAUNCH_READY') {
                     this.folding.update(dt, this.elapsed);
-                    this.camera.position.lerp(new THREE.Vector3(0.06, 2.36, 1.65), clamp(dt * 5.0, 0, 1));
+                    this._tmpCamTarget.set(0.06, 2.36, 1.65);
+                    this.camera.position.lerp(this._tmpCamTarget, clamp(dt * 5.0, 0, 1));
                     this.camera.lookAt(this.launchDrag.aimYaw * 0.6, 2.06 + this.launchDrag.aimPitch * 0.4, -4.5);
                     this.updateTrajectoryDots(
                         this.launchDrag.active,
@@ -7505,14 +8084,12 @@
                     this.updateCrashing(dt);
                 } else if (this.state === 'RESULTS') {
                     const target = this.planeMesh.position;
-                    this.camera.position.lerp(
-                        new THREE.Vector3(
-                            clamp(target.x + Math.sin(this.elapsed * 0.5) * 2.2, -3.1, 3.1),
-                            Math.max(1.4, target.y + 1.3),
-                            target.z + 3.2
-                        ),
-                        clamp(dt * 2.5, 0, 1)
+                    this._tmpCamTarget.set(
+                        clamp(target.x + Math.sin(this.elapsed * 0.5) * 2.2, -3.1, 3.1),
+                        Math.max(1.4, target.y + 1.3),
+                        target.z + 3.2
                     );
+                    this.camera.position.lerp(this._tmpCamTarget, clamp(dt * 2.5, 0, 1));
                     this.camera.lookAt(target);
                     this.world.update(dt, this.elapsed, target.z);
                     this.updateDynamicLights(dt, target.z);
@@ -7740,35 +8317,68 @@
             }
 
             updateFlightHUD() {
-                this.dom.hudDistance.textContent = `${Math.round(this.distance)} m`;
+                const c = this._hudCache;
+                const distVal = Math.round(this.distance);
+                if (c.dist !== distVal) {
+                    c.dist = distVal;
+                    this.dom.hudDistance.textContent = `${distVal} m`;
+                }
                 const liveTotal = Math.round(this.score + this.distance * 5 * (DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal).scoreMult);
-                this.dom.hudScore.textContent = liveTotal.toLocaleString();
-                this.dom.hudStars.textContent = String(this.starsCollected);
-
-                const kmh = Math.round(this.physics.speed * 2.8);
-                this.dom.hudSpeed.textContent = `${kmh} km/h`;
-                this.dom.hudAltitude.textContent = `${this.physics.pos.y.toFixed(1)} m`;
-                this.dom.hudWind.textContent = this.physics.windLabel;
-
-                const airPct = Math.round(clamp(this.physics.airPush, 0, 1) * 100);
-                this.dom.hudAirFill.style.width = `${airPct}%`;
-                this.dom.hudAirPct.textContent = `${airPct}%`;
-                if (airPct < 30) {
-                    this.dom.hudAirFill.style.background = 'linear-gradient(90deg, #d44d41 0%, #f07b5c 100%)';
-                    this.dom.hudAirBox.classList.add('low-air');
-                } else if (airPct < 60) {
-                    this.dom.hudAirFill.style.background = 'linear-gradient(90deg, #e6ad35 0%, #f4d06f 100%)';
-                    this.dom.hudAirBox.classList.remove('low-air');
-                } else {
-                    this.dom.hudAirFill.style.background = 'linear-gradient(90deg, #42b883 0%, #66c7e0 100%)';
-                    this.dom.hudAirBox.classList.remove('low-air');
+                if (c.score !== liveTotal) {
+                    c.score = liveTotal;
+                    this.dom.hudScore.textContent = liveTotal.toLocaleString();
+                }
+                if (c.stars !== this.starsCollected) {
+                    c.stars = this.starsCollected;
+                    this.dom.hudStars.textContent = String(this.starsCollected);
                 }
 
-                const windAngle = Math.atan2(this.physics.wind.x, -this.physics.wind.z) * (180 / Math.PI);
-                this.dom.windArrowSvg.style.transform = `rotate(${Math.round(windAngle)}deg)`;
+                const kmh = Math.round(this.physics.speed * 2.8);
+                if (c.kmh !== kmh) {
+                    c.kmh = kmh;
+                    this.dom.hudSpeed.textContent = `${kmh} km/h`;
+                }
+                const altStr = `${this.physics.pos.y.toFixed(1)} m`;
+                if (c.alt !== altStr) {
+                    c.alt = altStr;
+                    this.dom.hudAltitude.textContent = altStr;
+                }
+                if (c.windLabel !== this.physics.windLabel) {
+                    c.windLabel = this.physics.windLabel;
+                    this.dom.hudWind.textContent = this.physics.windLabel;
+                }
+
+                const airPct = Math.round(clamp(this.physics.airPush, 0, 1) * 100);
+                if (c.airPct !== airPct) {
+                    c.airPct = airPct;
+                    this.dom.hudAirFill.style.width = `${airPct}%`;
+                    this.dom.hudAirPct.textContent = `${airPct}%`;
+                }
+                const airBand = airPct < 30 ? 'low' : (airPct < 60 ? 'mid' : 'high');
+                if (c.airBand !== airBand) {
+                    c.airBand = airBand;
+                    if (airBand === 'low') {
+                        this.dom.hudAirFill.style.background = 'linear-gradient(90deg, #d44d41 0%, #f07b5c 100%)';
+                        this.dom.hudAirBox.classList.add('low-air');
+                    } else if (airBand === 'mid') {
+                        this.dom.hudAirFill.style.background = 'linear-gradient(90deg, #e6ad35 0%, #f4d06f 100%)';
+                        this.dom.hudAirBox.classList.remove('low-air');
+                    } else {
+                        this.dom.hudAirFill.style.background = 'linear-gradient(90deg, #42b883 0%, #66c7e0 100%)';
+                        this.dom.hudAirBox.classList.remove('low-air');
+                    }
+                }
+
+                const windAngle = Math.round(Math.atan2(this.physics.wind.x, -this.physics.wind.z) * (180 / Math.PI));
+                if (c.windAngle !== windAngle) {
+                    c.windAngle = windAngle;
+                    this.dom.windArrowSvg.style.transform = `rotate(${windAngle}deg)`;
+                }
             }
 
             dispose() {
+                if (this.mp) this.mp.cleanupPeer(false);
+                if (this.audio && typeof this.audio.dispose === 'function') this.audio.dispose();
                 this.texFactory.disposeAll();
                 if (this.renderer) this.renderer.dispose();
             }
