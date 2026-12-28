@@ -8,6 +8,12 @@
 </p>
 
 <p>
+  <a href="https://samaed-samee.github.io/Paper-Plane-Race/">
+    <img src="https://img.shields.io/badge/▶_PLAY_LIVE_NOW-GitHub_Pages-2f7d57?style=for-the-badge&logo=githubpages&logoColor=f8f1df" alt="Play Live Now on GitHub Pages" />
+  </a>
+</p>
+
+<p>
   <img src="https://img.shields.io/badge/3D_Engine-Three.js_r128-28221e?style=for-the-badge&logo=threedotjs&logoColor=f8f1df" alt="Three.js r128" />
   <img src="https://img.shields.io/badge/Multiplayer-PeerJS_WebRTC-2f7d57?style=for-the-badge&logo=webrtc&logoColor=ffffff" alt="PeerJS WebRTC" />
   <img src="https://img.shields.io/badge/Security-ECDH_+_AES--256--GCM-3b7ea1?style=for-the-badge" alt="E2EE Security" />
@@ -15,6 +21,7 @@
 </p>
 
 <p>
+  <a href="#-screenshots">Screenshots</a> •
   <a href="#-features">Features</a> •
   <a href="#-atmosphere--difficulty-modes">Modes</a> •
   <a href="#-controls">Controls</a> •
@@ -32,6 +39,44 @@
 **Paper Plane Race – School Corridor Edition** captures the nostalgia of throwing a freshly folded notebook plane down a sunlit school hallway. Styled with warm paper tones, ruled notebook cards, hand-drawn ink outlines, and masking-tape accents (*zero neon, zero glassmorphism*), the game runs smoothly in a single self-contained `index.html` file with no build step required.
 
 Fly through **air-push rings** to keep your momentum alive, collect stars, dodge classroom clutter, beat your personal best, or race a friend head-to-head in an **end-to-end encrypted private room**.
+
+---
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./screenshots/01-day-mode.png" alt="Day Mode — Sunny Breeze" width="100%" />
+      <br />
+      <sub><strong>☀️ Day Mode — Sunny Breeze</strong></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./screenshots/02-golden-hour.png" alt="Golden Hour Mode — Warm Sunset" width="100%" />
+      <br />
+      <sub><strong>🌇 Golden Hour — Warm Sunset</strong></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./screenshots/03-rainy-season.png" alt="Rainy Season — Storm Rush Mode" width="100%" />
+      <br />
+      <sub><strong>🌧️ Rainy Season — Storm Rush</strong></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./screenshots/04-multiplayer.png" alt="2-Player E2EE Multiplayer Race" width="100%" />
+      <br />
+      <sub><strong>👥 Multiplayer Race (2P • E2EE • Voice)</strong></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="./screenshots/05-multiplayer-chat.png" alt="Multiplayer Live E2EE Chat & Speech Bubbles" width="90%" />
+      <br />
+      <sub><strong>💬 Multiplayer Live E2EE Chat &amp; Floating Speech Bubbles</strong></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -96,6 +141,7 @@ Paper-Plane-Race/
 │   ├── E2EECrypto      # ECDH P-256 + HKDF + AES-GCM-256 & SAS verification
 │   ├── MultiplayerManager # PeerJS P2P rooms, encrypted chat & voice call
 │   └── PaperPlaneGame  # Main loop, HUD, menus, logbook & storage
+├── screenshots/        # Gameplay & multiplayer showcase screenshots
 └── README.md           # Project documentation
 ```
 
@@ -105,14 +151,20 @@ Paper-Plane-Race/
 
 No installation or build tools needed!
 
-### Option 1: Open Directly
+### Option 1: Play Live on GitHub Pages
+[![Play Live Now](https://img.shields.io/badge/▶_Play_Live-samaed--samee.github.io%2FPaper--Plane--Race-2f7d57?style=flat-square&logo=githubpages&logoColor=ffffff)](https://samaed-samee.github.io/Paper-Plane-Race/)
+
+Open directly in your browser (desktop or mobile):  
+**[https://samaed-samee.github.io/Paper-Plane-Race/](https://samaed-samee.github.io/Paper-Plane-Race/)**
+
+### Option 2: Open Locally
 1. Clone this repository:
    ```bash
    git clone https://github.com/samaed-samee/Paper-Plane-Race.git
    ```
 2. Open `Paper-Plane-Race/index.html` in any modern web browser.
 
-### Option 2: Run with a Local Server *(recommended for Voice Chat / Multiplayer)*
+### Option 3: Run with a Local Server *(recommended for Voice Chat / Multiplayer)*
 ```bash
 cd Paper-Plane-Race
 npx serve .
@@ -120,10 +172,6 @@ npx serve .
 python3 -m http.server 8000
 ```
 Then visit `http://localhost:8000` in your browser.
-
-### Option 3: Host on GitHub Pages
-Go to **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, select `main` and `/ (root)`, and save. Your game will be live at:
-`https://samaed-samee.github.io/Paper-Plane-Race/`
 
 ---
 
