@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
     <title>Paper Plane Race – School Corridor Edition</title>
 
     <!-- Warm, playful storybook & notebook typography -->
@@ -33,6 +33,17 @@
             --tape-yellow: rgba(235, 212, 142, 0.85);
             --shadow-ink: 4px 4px 0px #28221e;
             --shadow-ink-sm: 2.5px 2.5px 0px #28221e;
+            --vv-top: 0px;
+            --vv-height: 100vh;
+            --vv-width: 100vw;
+            --vv-kb: 0px;
+            --mp-bar-top: 96px;
+            --mp-chat-max-h: 290px;
+        }
+        @supports (height: 100dvh) {
+            :root {
+                --vv-height: 100dvh;
+            }
         }
 
         * {
@@ -45,6 +56,8 @@
         }
 
         html, body {
+            position: fixed;
+            inset: 0;
             width: 100%;
             height: 100%;
             overflow: hidden;
@@ -53,6 +66,7 @@
             color: var(--ink-dark);
             touch-action: none;
             overscroll-behavior: none;
+            -webkit-text-size-adjust: 100%;
         }
 
         /* Fullscreen Three.js Canvas Container */
@@ -98,7 +112,10 @@
         /* UI Layer Overlay */
         #ui-layer {
             position: fixed;
-            inset: 0;
+            top: var(--vv-top, 0px);
+            left: 0;
+            right: 0;
+            height: var(--vv-height, 100vh);
             z-index: 10;
             pointer-events: none;
             display: flex;
@@ -230,7 +247,10 @@
         /* Screen Overlays */
         .screen-overlay {
             position: fixed;
-            inset: 0;
+            top: var(--vv-top, 0px);
+            left: 0;
+            right: 0;
+            height: var(--vv-height, 100vh);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -878,11 +898,12 @@
             border-radius: 12px;
             background: #fffdf7;
             font-family: 'Fredoka', sans-serif;
-            font-size: 1rem;
+            font-size: 16px;
             color: var(--ink-dark);
             outline: none;
             user-select: text;
             -webkit-user-select: text;
+            touch-action: manipulation;
         }
         .mp-input:focus {
             border-color: var(--pencil-blue);
@@ -968,7 +989,7 @@
 
         #mp-hud-bar {
             position: fixed;
-            top: max(10px, env(safe-area-inset-top, 10px));
+            top: calc(var(--vv-top, 0px) + max(10px, env(safe-area-inset-top, 10px)));
             left: 50%;
             transform: translateX(-50%);
             z-index: 16;
@@ -985,23 +1006,27 @@
         /* Chat Drawer */
         #mp-chat-drawer {
             position: fixed;
-            right: 12px;
-            bottom: 76px;
-            width: min(300px, 88vw);
-            max-height: 290px;
-            z-index: 25;
+            right: max(12px, env(safe-area-inset-right, 12px));
+            bottom: calc(var(--vv-kb, 0px) + max(76px, env(safe-area-inset-bottom, 12px) + 64px));
+            width: min(320px, calc(var(--vv-width, 100vw) - 24px));
+            max-height: min(290px, var(--mp-chat-max-h, 290px));
+            z-index: 40;
             display: none;
             flex-direction: column;
             padding: 10px;
             gap: 8px;
+            touch-action: pan-y;
         }
         #mp-chat-drawer.open { display: flex; }
         #mp-chat-drawer::before { display: none; }
         .mp-chat-log {
-            flex: 1;
-            min-height: 90px;
+            flex: 1 1 auto;
+            min-height: 28px;
             max-height: 140px;
             overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            touch-action: pan-y;
             display: flex;
             flex-direction: column;
             gap: 5px;
@@ -1033,6 +1058,7 @@
             display: flex;
             gap: 4px;
             flex-wrap: wrap;
+            flex-shrink: 0;
         }
         .mp-quick-chip {
             border: 1.8px solid var(--ink-dark);
@@ -1042,15 +1068,36 @@
             font-size: 0.72rem;
             font-weight: 800;
             cursor: pointer;
+            touch-action: manipulation;
         }
         .mp-chat-form {
             display: flex;
             gap: 6px;
+            flex-shrink: 0;
+            align-items: center;
         }
         .mp-chat-form input {
             flex: 1;
+            min-width: 0;
             padding: 7px 10px;
-            font-size: 0.86rem;
+            font-size: 16px;
+            line-height: 1.25;
+        }
+
+        /* Keep chat drawer & header cleanly separated while mobile keyboard is open */
+        body.mp-kb-open #mp-chat-drawer {
+            bottom: calc(var(--vv-kb, 0px) + 8px);
+            max-height: var(--mp-chat-max-h, calc(var(--vv-height, 100vh) - 130px));
+            gap: 6px;
+            padding: 8px 10px;
+        }
+        body.mp-kb-open .mp-chat-log {
+            min-height: 28px;
+            max-height: none;
+        }
+        body.mp-kb-open .hud-bottom-row {
+            opacity: 0;
+            pointer-events: none;
         }
 
         /* 3D-Projected Avatar Labels & Floating Speech Bubbles */
@@ -1145,6 +1192,70 @@
         }
 
         /* Responsive Fine-Tuning */
+        @media (max-width: 680px) {
+            #flight-hud {
+                padding: 4px;
+            }
+            .hud-top-row {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 6px;
+            }
+            .hud-metrics {
+                width: 100%;
+                flex-wrap: nowrap;
+                justify-content: space-between;
+                gap: 5px;
+            }
+            .hud-metrics .hud-box {
+                flex: 1 1 0;
+                min-width: 0;
+                padding: 4px 7px;
+                gap: 5px;
+            }
+            .hud-actions {
+                width: 100%;
+                justify-content: flex-end;
+                gap: 6px;
+            }
+            #mp-hud-bar {
+                top: calc(var(--vv-top, 0px) + var(--mp-bar-top, 104px));
+                left: 50%;
+                transform: translateX(-50%);
+                max-width: calc(var(--vv-width, 100vw) - 16px);
+                flex-wrap: nowrap;
+                gap: 5px;
+                white-space: nowrap;
+            }
+            .mp-status-pill {
+                padding: 3px 8px;
+                font-size: 0.72rem;
+                gap: 4px;
+            }
+            #mp-chat-drawer {
+                left: max(10px, env(safe-area-inset-left, 10px));
+                right: max(10px, env(safe-area-inset-right, 10px));
+                width: auto;
+                bottom: calc(var(--vv-kb, 0px) + max(72px, env(safe-area-inset-bottom, 10px) + 62px));
+            }
+            body.mp-kb-open #mp-chat-drawer {
+                bottom: calc(var(--vv-kb, 0px) + 8px);
+            }
+            body.mp-kb-open .mp-quick-row {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                padding-bottom: 2px;
+            }
+            body.mp-kb-open .mp-quick-row::-webkit-scrollbar {
+                display: none;
+            }
+            body.mp-kb-open .mp-quick-chip {
+                flex-shrink: 0;
+            }
+        }
+
         @media (max-width: 520px) {
             .hud-box {
                 padding: 5px 9px;
@@ -1152,15 +1263,18 @@
                 gap: 5px;
             }
             .hud-value {
-                font-size: 1rem;
+                font-size: 0.96rem;
+            }
+            .hud-label {
+                font-size: 0.58rem;
             }
             .air-push-box {
                 min-width: 102px;
                 padding: 5px 9px;
             }
             .btn-icon {
-                width: 42px;
-                height: 42px;
+                width: 38px;
+                height: 38px;
             }
             .menu-card, .report-card {
                 padding: 22px 16px 18px;
@@ -1530,7 +1644,7 @@
             <button class="mp-quick-chip" data-msg="Go go go! 💨">Go!</button>
         </div>
         <form id="mp-chat-form" class="mp-chat-form">
-            <input id="mp-chat-input" class="mp-input" type="text" maxlength="80" placeholder="Type message..." autocomplete="off">
+            <input id="mp-chat-input" class="mp-input" type="text" maxlength="80" placeholder="Type message..." autocomplete="off" enterkeyhint="send">
             <button type="submit" class="btn-sketch btn-green" style="padding:6px 12px; font-size:0.85rem; border-radius:10px;">Send</button>
         </form>
     </div>
@@ -5315,10 +5429,24 @@
                     }
                 });
 
-                const toggleChat = () => this.dom.chatDrawer.classList.toggle('open');
+                const toggleChat = () => {
+                    const isOpen = this.dom.chatDrawer.classList.toggle('open');
+                    if (isOpen) {
+                        this.dom.chatLog.scrollTop = this.dom.chatLog.scrollHeight;
+                    } else if (document.activeElement === this.dom.chatInput) {
+                        this.dom.chatInput.blur();
+                    }
+                    if (this.updateViewportVars) this.updateViewportVars();
+                };
                 this.dom.btnChatToggle.addEventListener('click', toggleChat);
                 this.dom.btnLobbyChat.addEventListener('click', toggleChat);
-                document.getElementById('btn-mp-chat-close').addEventListener('click', () => this.dom.chatDrawer.classList.remove('open'));
+                document.getElementById('btn-mp-chat-close').addEventListener('click', () => {
+                    this.dom.chatDrawer.classList.remove('open');
+                    if (document.activeElement === this.dom.chatInput) {
+                        this.dom.chatInput.blur();
+                    }
+                    if (this.updateViewportVars) this.updateViewportVars();
+                });
 
                 document.querySelectorAll('.mp-quick-chip').forEach(ch => {
                     ch.addEventListener('click', () => this.sendChat(ch.dataset.msg));
@@ -5331,6 +5459,7 @@
                         this.sendChat(txt);
                         this.dom.chatInput.value = '';
                     }
+                    if (this.updateViewportVars) this.updateViewportVars();
                 });
 
                 const toggleCall = () => {
@@ -5341,6 +5470,151 @@
                 this.dom.btnLobbyCall.addEventListener('click', toggleCall);
 
                 this.dom.btnMicToggle.addEventListener('click', () => this.toggleMicMute());
+
+                this.initMobileViewportGuard();
+            }
+
+            initMobileViewportGuard() {
+                if (this._vvGuardBound) return;
+                this._vvGuardBound = true;
+
+                const root = document.documentElement;
+                let baseWidth = window.innerWidth;
+                let baseHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+                let focusedInput = null;
+                let rafId = null;
+
+                const resetScroll = () => {
+                    if (window.scrollY !== 0 || window.scrollX !== 0) {
+                        window.scrollTo(0, 0);
+                    }
+                    if (document.documentElement.scrollTop !== 0) document.documentElement.scrollTop = 0;
+                    if (document.body.scrollTop !== 0) document.body.scrollTop = 0;
+                };
+
+                const update = () => {
+                    rafId = null;
+                    resetScroll();
+
+                    const vv = window.visualViewport;
+                    const vvTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+                    const vvH = vv ? Math.round(vv.height) : window.innerHeight;
+                    const vvW = vv ? Math.round(vv.width) : window.innerWidth;
+
+                    // Refresh baseline height on orientation change / width resize or when no input is focused & viewport grew
+                    if (Math.abs(vvW - baseWidth) > 40) {
+                        baseWidth = vvW;
+                        baseHeight = Math.max(vvH, window.innerHeight);
+                    } else if (!focusedInput && vvH > baseHeight) {
+                        baseHeight = vvH;
+                    } else if (!focusedInput && Math.abs(window.innerHeight - vvH) <= 2) {
+                        baseHeight = Math.max(baseHeight, window.innerHeight);
+                    }
+
+                    // Offset from layout bottom to visible bottom (non-zero on iOS / resizes-visual)
+                    const vvKbOffset = Math.max(0, Math.round(window.innerHeight - (vvH + vvTop)));
+                    const shrunkPx = Math.max(0, Math.round(baseHeight - vvH));
+                    const chatOpen = this.dom.chatDrawer.classList.contains('open');
+                    const isKbOpen = Boolean(
+                        (vvKbOffset > 80) ||
+                        (focusedInput && shrunkPx > 80) ||
+                        (focusedInput && vvH < 520) ||
+                        (chatOpen && vvW <= 680 && shrunkPx > 80)
+                    );
+
+                    root.style.setProperty('--vv-top', `${vvTop}px`);
+                    root.style.setProperty('--vv-height', `${vvH}px`);
+                    root.style.setProperty('--vv-width', `${vvW}px`);
+                    root.style.setProperty('--vv-kb', `${vvKbOffset}px`);
+                    document.body.classList.toggle('mp-kb-open', isKbOpen);
+
+                    // Place #mp-hud-bar cleanly below .hud-top-row on narrow screens (zero overlap)
+                    const flightHud = document.getElementById('flight-hud');
+                    const topRow = flightHud ? flightHud.querySelector('.hud-top-row') : null;
+                    let headerBottomFromVvTop = 0;
+
+                    if (flightHud && flightHud.classList.contains('visible') && topRow) {
+                        const trRect = topRow.getBoundingClientRect();
+                        if (trRect.height > 0) {
+                            const barTop = Math.max(52, Math.round(trRect.bottom - vvTop + 6));
+                            root.style.setProperty('--mp-bar-top', `${barTop}px`);
+                            headerBottomFromVvTop = Math.round(trRect.bottom - vvTop);
+                        }
+                    }
+
+                    if (this.dom.hudBar && this.dom.hudBar.classList.contains('visible')) {
+                        const hbRect = this.dom.hudBar.getBoundingClientRect();
+                        if (hbRect.height > 0) {
+                            headerBottomFromVvTop = Math.max(headerBottomFromVvTop, Math.round(hbRect.bottom - vvTop));
+                        }
+                    }
+
+                    // Keep chat drawer strictly below the header and above the keyboard
+                    const bottomPad = isKbOpen ? 16 : 84;
+                    const safeClearance = Math.max(headerBottomFromVvTop > 0 ? headerBottomFromVvTop + 10 : 16, 16);
+                    const maxChatH = Math.max(120, Math.min(isKbOpen ? 320 : 290, vvH - safeClearance - bottomPad));
+                    root.style.setProperty('--mp-chat-max-h', `${maxChatH}px`);
+
+                    if (this.dom.chatDrawer.classList.contains('open')) {
+                        this.dom.chatLog.scrollTop = this.dom.chatLog.scrollHeight;
+                    }
+                };
+
+                const scheduleUpdate = () => {
+                    if (rafId !== null) return;
+                    rafId = requestAnimationFrame(update);
+                };
+
+                this.updateViewportVars = scheduleUpdate;
+
+                const isTextInput = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && !['checkbox', 'radio', 'button', 'submit', 'range'].includes(el.type);
+
+                document.addEventListener('focusin', (e) => {
+                    if (isTextInput(e.target)) {
+                        focusedInput = e.target;
+                        resetScroll();
+                        scheduleUpdate();
+                        setTimeout(update, 60);
+                        setTimeout(update, 180);
+                        setTimeout(update, 350);
+                    }
+                });
+
+                document.addEventListener('focusout', (e) => {
+                    if (e.target === focusedInput) {
+                        focusedInput = null;
+                        setTimeout(() => {
+                            if (!isTextInput(document.activeElement)) {
+                                resetScroll();
+                                update();
+                            }
+                        }, 120);
+                        setTimeout(update, 320);
+                    }
+                });
+
+                window.addEventListener('scroll', resetScroll, { passive: true });
+                window.addEventListener('resize', scheduleUpdate);
+                window.addEventListener('orientationchange', () => {
+                    setTimeout(() => {
+                        baseWidth = window.innerWidth;
+                        baseHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+                        update();
+                    }, 180);
+                });
+
+                if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', scheduleUpdate);
+                    window.visualViewport.addEventListener('scroll', scheduleUpdate);
+                }
+
+                // Recompute clearance whenever #mp-hud-bar or #flight-hud toggles visibility
+                const mo = new MutationObserver(scheduleUpdate);
+                if (this.dom.hudBar) mo.observe(this.dom.hudBar, { attributes: true, attributeFilter: ['class'] });
+                const fh = document.getElementById('flight-hud');
+                if (fh) mo.observe(fh, { attributes: true, attributeFilter: ['class'] });
+
+                update();
             }
 
             setupNetworkListeners() {
