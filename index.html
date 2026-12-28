@@ -1401,7 +1401,7 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
                     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                 </svg>
-                Multiplayer (2P • E2EE)
+                Play with a Friend
             </button>
 
             <!-- Quick Preferences -->
@@ -1633,7 +1633,7 @@
     <!-- In-Game Encrypted Chat Drawer -->
     <div id="mp-chat-drawer" class="notebook-card">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span class="title-font" style="font-size:0.9rem;">🔒 E2EE Room Chat</span>
+            <span class="title-font" style="font-size:0.9rem;">💬 Room Chat</span>
             <button id="btn-mp-chat-close" class="mini-toggle" style="padding:2px 8px;">✕</button>
         </div>
         <div id="mp-chat-log" class="mp-chat-log"></div>
@@ -1657,23 +1657,23 @@
     ===================================================================== -->
     <div id="mp-lobby-screen" class="screen-overlay">
         <div class="notebook-card mp-card">
-            <div class="menu-badge" style="background:var(--chalk-green);">P2P • STUN • E2EE (2 Players Max)</div>
+            <div class="menu-badge" style="background:var(--chalk-green);">Private Room • 2 Players</div>
             <h2 class="title-font" style="font-size:1.7rem; margin-bottom:4px;">Private Room</h2>
             <p class="hand-font" style="font-size:0.98rem; color:var(--ink-soft); margin-bottom:12px;">
-                Zero username/chat/voice leak • 6-digit E2EE code check • Independent camera
+                Share a room code with a friend to race, chat &amp; talk together!
             </p>
 
             <!-- Step 1: Enter Username + Create / Join -->
             <div id="mp-setup-panel">
                 <div style="text-align:left; margin-bottom:10px;">
-                    <label class="hud-label" style="margin-bottom:4px;">Username (Required)</label>
+                    <label class="hud-label" style="margin-bottom:4px;">Your Name</label>
                     <input id="mp-username-input" class="mp-input" type="text" maxlength="16" placeholder="Enter your name..." autocomplete="off">
                 </div>
                 <button id="btn-mp-create" class="btn-sketch btn-primary" style="width:100%; font-size:1.05rem; padding:11px;">
-                    Create 10-Char Room
+                    Create Private Room
                 </button>
                 <div style="display:flex; align-items:center; gap:8px; margin:12px 0;">
-                    <input id="mp-join-code-input" class="mp-input mp-code-input" type="text" maxlength="10" placeholder="10-CHAR CODE" autocomplete="off">
+                    <input id="mp-join-code-input" class="mp-input mp-code-input" type="text" maxlength="10" placeholder="ROOM CODE" autocomplete="off">
                     <button id="btn-mp-join" class="btn-sketch btn-green" style="padding:10px 18px; font-size:0.98rem; white-space:nowrap;">Join</button>
                 </div>
                 <div id="mp-setup-error" class="mp-error"></div>
@@ -1691,18 +1691,18 @@
 
                 <div class="mp-room-code-box">
                     <div style="text-align:left;">
-                        <span class="hud-label">10-Char Room Code</span>
+                        <span class="hud-label">Room Code</span>
                         <div id="mp-room-code-display" class="mp-room-code-text">----------</div>
                     </div>
                     <button id="btn-mp-copy-code" class="mini-toggle" style="padding:7px 12px;">Copy</button>
                 </div>
 
-                <!-- 6-Digit E2EE Verification Box -->
+                <!-- 6-Digit Room Match Code Box -->
                 <div id="mp-sas-box" class="mp-sas-box" style="display:none;">
-                    <div class="hud-label" style="color:var(--chalk-green);">🔒 End-to-End Verification Code</div>
+                    <div class="hud-label" style="color:var(--chalk-green);">🔒 Match Code</div>
                     <div id="mp-sas-code-display" class="mp-sas-code">--- ---</div>
                     <div style="font-size:0.74rem; color:var(--ink-soft); font-weight:700;">
-                        Check that both players see this exact 6-digit code
+                        Check that both of you see this same code
                     </div>
                     <button id="btn-mp-verify-sas" class="mini-toggle" style="margin-top:6px; background:#d7f5e3; border-color:var(--chalk-green);">
                         Codes Match ✓
@@ -5418,7 +5418,7 @@
                     this.sasVerified = true;
                     this.dom.btnVerifySas.textContent = 'Verified 🔒';
                     this.sendEncrypted({ type: 'sas_ok' });
-                    this.addSystemChat('E2EE 6-digit code verified!');
+                    this.addSystemChat('Match code confirmed! You’re ready to fly ✈️');
                 });
 
                 this.dom.btnStartRace.addEventListener('click', () => {
@@ -5702,7 +5702,7 @@
 
             async createRoom() {
                 if (typeof Peer === 'undefined') {
-                    this.dom.setupErr.textContent = 'P2P library failed to load. Check internet.';
+                    this.dom.setupErr.textContent = 'Couldn’t connect right now. Check your internet.';
                     return;
                 }
                 const name = this.validateUsername();
@@ -5757,7 +5757,7 @@
 
             async joinRoomFromInput() {
                 if (typeof Peer === 'undefined') {
-                    this.dom.setupErr.textContent = 'P2P library failed to load. Check internet.';
+                    this.dom.setupErr.textContent = 'Couldn’t connect right now. Check your internet.';
                     return;
                 }
                 const name = this.validateUsername();
@@ -5819,7 +5819,7 @@
                     this.reconnectAttempt = 0;
                     clearTimeout(this.reconnectTimer);
                     this.dom.roomErr.textContent = '';
-                    this.updateStatus('handshaking', 'Securing E2EE keys...');
+                    this.updateStatus('handshaking', 'Connecting to your friend...');
                     if (!this.crypto.myPubB64) await this.crypto.generateKeys();
                     // Exchange ONLY ECDH public key (plaintext username is NOT sent yet!)
                     conn.send({
@@ -5856,7 +5856,7 @@
                         // Now that AES-GCM-256 is active, send our encrypted username!
                         await this.sendEncrypted({ type: 'hello', name: this.username });
                         this.startHeartbeat();
-                        this.addSystemChat('E2EE locked! Verify 6-digit code: ' + formatted);
+                        this.addSystemChat('Connected! Match code: ' + formatted);
                         return;
                     }
                     if (raw.e === 1) {
@@ -5898,13 +5898,13 @@
                     case 'hello':
                         this.remoteName = String(msg.name || 'Friend').slice(0, 16);
                         this.dom.p2Label.textContent = this.remoteName;
-                        this.dom.p2Badge.textContent = '🔒 E2EE';
+                        this.dom.p2Badge.textContent = '✓ Joined';
                         this.dom.p2Badge.style.color = 'var(--chalk-green)';
                         this.dom.remoteNameTag.textContent = this.remoteName;
                         this.addSystemChat(`${this.remoteName} joined the room.`);
                         break;
                     case 'sas_ok':
-                        this.addSystemChat(`${this.remoteName || 'Peer'} confirmed the 6-digit code ✓`);
+                        this.addSystemChat(`${this.remoteName || 'Your friend'} confirmed the match code ✓`);
                         break;
                     case 'ping':
                         this.sendEncrypted({ type: 'pong', t: msg.t });
@@ -6065,7 +6065,7 @@
                     });
                     const call = this.peer.call(this.conn.peer, this.localStream);
                     this.attachMediaCall(call);
-                    this.addSystemChat('Voice call started (DTLS-SRTP E2EE).');
+                    this.addSystemChat('Voice chat started 🎙️');
                 } catch (err) {
                     this.addSystemChat('Mic permission denied or unavailable.');
                 }
@@ -6081,7 +6081,7 @@
                     }
                     call.answer(this.localStream);
                     this.attachMediaCall(call);
-                    this.addSystemChat('Voice call connected (DTLS-SRTP E2EE).');
+                    this.addSystemChat('Voice chat connected 🎧');
                 } catch (_) {
                     call.close();
                     this.addSystemChat('Incoming call declined (no mic).');
