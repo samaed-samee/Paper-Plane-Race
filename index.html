@@ -4481,6 +4481,7 @@
                     depthWrite: false
                 });
                 this.dustPoints = new THREE.Points(geo, mat);
+                this.dustPoints.frustumCulled = false;
                 this.scene.add(this.dustPoints);
             }
 
@@ -4515,6 +4516,7 @@
                     opacity: 0.65
                 });
                 this.rainLines = new THREE.LineSegments(geo, mat);
+                this.rainLines.frustumCulled = false;
                 this.scene.add(this.rainLines);
             }
 
@@ -5472,7 +5474,7 @@
                         if (d.z > planeZ + 14) {
                             d.z = planeZ - 72 - Math.random() * 14;
                         } else if (d.z < planeZ - 82) {
-                            d.z = planeZ + 10 - Math.random() * 10;
+                            d.z = planeZ - Math.random() * 82 + 12;
                         }
 
                         const i6 = i * 6;
