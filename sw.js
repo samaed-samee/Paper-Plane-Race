@@ -1,8 +1,22 @@
-const CACHE_NAME = 'paper-plane-race-v4';
+const CACHE_NAME = 'paper-plane-race-v5';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './css/main.css',
+  './css/multiplayer.css',
+  './css/pwa.css',
+  './js/config.js',
+  './js/audio.js',
+  './js/textures.js',
+  './js/plane.js',
+  './js/world.js',
+  './js/physics.js',
+  './js/crypto.js',
+  './js/multiplayer.js',
+  './js/game.js',
+  './js/pwa.js',
+  './js/main.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
@@ -43,9 +57,14 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   const isCacheable = (res) => res && res.status === 200 && res.type === 'basic';
+  const isCodeAsset = req.mode === 'navigate'
+    || url.pathname.endsWith('/')
+    || url.pathname.endsWith('.html')
+    || url.pathname.endsWith('.css')
+    || url.pathname.endsWith('.js');
 
-  // Network-first for HTML navigations so updates always reach players right away
-  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
+  // Network-first for HTML/CSS/JS so all split files always stay version-matched
+  if (isCodeAsset) {
     event.respondWith(
       fetch(req)
         .then((res) => {
@@ -55,7 +74,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+        .catch(() => caches.match(req).then((cached) => cached || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
     );
     return;
   }
