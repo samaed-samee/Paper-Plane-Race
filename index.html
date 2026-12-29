@@ -1223,6 +1223,75 @@
             cursor: not-allowed;
         }
 
+        /* Synchronized Multiplayer 3-2-1 Countdown Overlay */
+        #mp-countdown-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 45;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            pointer-events: none;
+            padding: 16px;
+        }
+        #mp-countdown-overlay.visible {
+            display: flex;
+        }
+        .mp-countdown-badge {
+            background: var(--paper-cream);
+            border: 3px solid var(--ink-dark);
+            border-radius: 999px;
+            padding: 6px 18px;
+            box-shadow: var(--shadow-ink-sm);
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--ink-dark);
+            letter-spacing: 0.04em;
+        }
+        .mp-countdown-num {
+            font-family: 'Fredoka', sans-serif;
+            font-size: clamp(5rem, 18vw, 9.5rem);
+            font-weight: 700;
+            line-height: 1;
+            color: #fffef7;
+            -webkit-text-stroke: 5px var(--ink-dark);
+            paint-order: stroke fill;
+            text-shadow: 6px 6px 0 var(--ink-dark);
+            letter-spacing: 0.04em;
+            will-change: transform, opacity;
+        }
+        .mp-countdown-num.step-sync {
+            font-size: clamp(2rem, 6vw, 3rem);
+            -webkit-text-stroke: 3px var(--ink-dark);
+            text-shadow: 4px 4px 0 var(--ink-dark);
+            color: var(--paper-cream);
+        }
+        .mp-countdown-num.step-3 { color: #5ab1e0; }
+        .mp-countdown-num.step-2 { color: #f6c744; }
+        .mp-countdown-num.step-1 { color: #eb6459; }
+        .mp-countdown-num.step-go { color: #4cd48c; }
+        .mp-countdown-num.pop {
+            animation: mpCountdownPop 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.35) both;
+        }
+        @keyframes mpCountdownPop {
+            0% { transform: scale(1.42); opacity: 1; }
+            50% { transform: scale(0.95); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .mp-auto-note {
+            background: #eaf7ef;
+            border: 2px solid var(--chalk-green);
+            border-radius: 10px;
+            padding: 6px 10px;
+            font-size: 0.8rem;
+            font-weight: 800;
+            color: var(--chalk-green);
+            margin-top: 8px;
+        }
+
         /* Error Banner */
         #error-banner {
             display: none;
@@ -1825,6 +1894,12 @@
         </div>
     </div>
 
+    <!-- Synchronized Online Race 3-2-1 Countdown Overlay -->
+    <div id="mp-countdown-overlay" aria-live="assertive">
+        <div id="mp-countdown-label" class="mp-countdown-badge">Get Ready!</div>
+        <div id="mp-countdown-num" class="mp-countdown-num step-3">3</div>
+    </div>
+
     <!-- =====================================================================
          PAUSE OVERLAY
     ===================================================================== -->
@@ -2010,10 +2085,13 @@
                     <span id="mp-p2-badge" style="font-size:0.78rem; color:var(--ink-soft);">Empty</span>
                 </div>
 
+                <div id="mp-auto-start-note" class="mp-auto-note">
+                    Race auto-starts with 3-2-1 countdown when both players join!
+                </div>
                 <div id="mp-room-error" class="mp-error"></div>
 
                 <div class="btn-row" style="margin-top:10px;">
-                    <button id="btn-mp-start-race" class="btn-sketch btn-primary" style="flex:1; font-size:1.05rem; padding:11px;" disabled>Start Race</button>
+                    <button id="btn-mp-start-race" class="btn-sketch btn-primary" style="flex:1; font-size:1.05rem; padding:11px;" disabled>Waiting to Auto-Start...</button>
                     <button id="btn-mp-lobby-call" class="btn-sketch btn-cream" style="padding:11px 14px; font-size:0.9rem;" disabled>📞 Call</button>
                 </div>
                 <div class="btn-row" style="margin-top:8px;">
@@ -2528,6 +2606,19 @@
                 filter.connect(g);
                 g.connect(this.masterGain);
                 src.start(now, 0.2, 0.45);
+            }
+
+            playCountdownBeep(step) {
+                if (!this.initialized || this.muted) return;
+                const now = this.ctx.currentTime;
+                if (step === 0) {
+                    // GO! bright double chime
+                    this.playBellNote(783.99, now, 0.42, 0.26);
+                    this.playBellNote(1046.5, now + 0.04, 0.52, 0.28);
+                } else {
+                    const freqs = { 3: 440.0, 2: 523.25, 1: 659.25 };
+                    this.playBellNote(freqs[step] || 523.25, now, 0.28, 0.24);
+                }
             }
 
             playCrash(isMetal = false) {
@@ -5895,6 +5986,12 @@
                 this.connected = false;
                 this.status = 'idle'; // idle | waiting | handshaking | connected | reconnecting | closed
                 this.pingMs = 0;
+                this.clockOffsetMs = 0;
+                this.bestRttMs = Infinity;
+                this.hasClockSync = false;
+                this.autoStartedConn = null;
+                this.autoStartTimer = null;
+                this.hasReceivedHello = false;
 
                 this.heartbeatTimer = null;
                 this.lastPongAt = 0;
@@ -6005,6 +6102,7 @@
                     p2Label: document.getElementById('mp-p2-label'),
                     p2Badge: document.getElementById('mp-p2-badge'),
                     btnStartRace: document.getElementById('btn-mp-start-race'),
+                    autoStartNote: document.getElementById('mp-auto-start-note'),
                     btnLobbyCall: document.getElementById('btn-mp-lobby-call'),
                     btnLobbyChat: document.getElementById('btn-mp-lobby-chat'),
 
@@ -6096,9 +6194,7 @@
                 this.dom.btnStartRace.addEventListener('click', () => {
                     if (this.role === 'host' && this.connected && this.crypto.ready) {
                         if (!this.startRaceLimit.check().ok) return;
-                        this.sendEncrypted({ type: 'start', diff: this.game.difficulty });
-                        this.dom.lobby.classList.remove('active');
-                        this.game.startRun();
+                        this.initiateSyncedRace();
                     }
                 });
 
@@ -6530,6 +6626,11 @@
                 this.conn = conn;
                 this.sasVerified = false;
                 this.handshakeDone = false;
+                this.clockOffsetMs = 0;
+                this.bestRttMs = Infinity;
+                this.hasClockSync = false;
+                this.hasReceivedHello = false;
+                clearTimeout(this.autoStartTimer);
                 this.dom.btnVerifySas.textContent = 'Codes Match ✓';
 
                 conn.on('open', async () => {
@@ -6577,12 +6678,22 @@
                             this.updateStatus('connected', 'Connected');
                             this.dom.btnLobbyCall.disabled = false;
                             this.dom.btnLobbyChat.disabled = false;
-                            this.dom.btnStartRace.disabled = (this.role !== 'host');
+                            this.dom.btnStartRace.disabled = true;
+                            this.dom.btnStartRace.textContent = 'Starting Race...';
+                            if (this.dom.autoStartNote) {
+                                this.dom.autoStartNote.textContent = 'Both players joined! Starting 3-2-1 countdown...';
+                            }
 
-                            // Now that AES-GCM-256 is active, send our encrypted username!
+                            // Send encrypted username + immediate clock-sync ping so takeoff is synchronized!
                             await this.sendEncrypted({ type: 'hello', name: this.username });
+                            await this.sendEncrypted({ type: 'ping', t: Date.now() });
                             this.startHeartbeat();
                             this.addSystemChat('Connected! Match code: ' + formatted);
+                            this.addSystemChat('Both players joined! Race starting automatically...');
+
+                            if (this.role === 'host') {
+                                this.scheduleAutoStart(conn);
+                            }
                         } catch (_) {
                             this.dom.roomErr.textContent = 'Secure handshake failed.';
                             try { conn.close(); } catch (_) {}
@@ -6598,12 +6709,23 @@
                 conn.on('close', () => {
                     this.connected = false;
                     this.handshakeDone = false;
+                    this.hasClockSync = false;
+                    this.bestRttMs = Infinity;
+                    this.hasReceivedHello = false;
+                    clearTimeout(this.autoStartTimer);
                     this.stopHeartbeat();
                     this.remoteState.active = false;
+                    if (this.game && this.game.state === 'COUNTDOWN') {
+                        this.game.cancelOnlineCountdown();
+                    }
                     if (this.intentionalClose) return;
                     this.dom.p2Label.textContent = 'Player disconnected';
                     this.dom.p2Badge.textContent = 'Reconnecting...';
                     this.dom.btnStartRace.disabled = true;
+                    this.dom.btnStartRace.textContent = 'Waiting to Auto-Start...';
+                    if (this.dom.autoStartNote) {
+                        this.dom.autoStartNote.textContent = 'Race auto-starts with 3-2-1 countdown when both players join!';
+                    }
                     this.updateStatus('reconnecting', 'Reconnecting...');
                     this.addSystemChat('Connection dropped. Waiting to reconnect...');
                     if (this.role === 'guest') this.scheduleReconnect();
@@ -6614,6 +6736,46 @@
                         this.scheduleReconnect();
                     }
                 });
+            }
+
+            scheduleAutoStart(targetConn) {
+                clearTimeout(this.autoStartTimer);
+                if (this.role !== 'host' || this.autoStartedConn === targetConn) return;
+                const deadline = Date.now() + 700;
+                const checkReady = () => {
+                    if (!this.connected || !this.crypto.ready || this.role !== 'host' || this.conn !== targetConn) return;
+                    if (this.autoStartedConn === targetConn) return;
+                    const ready = (this.hasClockSync && this.hasReceivedHello) || Date.now() >= deadline;
+                    if (ready) {
+                        this.autoStartedConn = targetConn;
+                        this.initiateSyncedRace();
+                    } else {
+                        this.autoStartTimer = setTimeout(checkReady, 50);
+                    }
+                };
+                // Brief beat so both clients finish processing hello + first clock-sync pong
+                this.autoStartTimer = setTimeout(checkReady, 180);
+            }
+
+            initiateSyncedRace() {
+                if (this.role !== 'host' || !this.connected || !this.crypto.ready) return;
+                const countdownMs = 3000;
+                const syncLeadMs = clamp(Math.round((this.pingMs || 120) * 1.5) + 450, 500, 1200);
+                const startAt = Date.now() + syncLeadMs + countdownMs;
+                const diff = this.game.difficulty;
+
+                this.sendEncrypted({
+                    type: 'race_countdown',
+                    diff,
+                    startAt,
+                    countdownMs,
+                    leadMs: syncLeadMs
+                });
+
+                this.dom.lobby.classList.remove('active');
+                this.dom.btnStartRace.disabled = false;
+                this.dom.btnStartRace.textContent = 'Rematch';
+                this.game.startOnlineCountdown(startAt, countdownMs, diff, this.remoteName);
             }
 
             async sendEncrypted(obj) {
@@ -6631,6 +6793,7 @@
                         if (!this.helloRxLimit.check().ok) return;
                         const safeName = sanitizeUsername(msg.name, MAX_USERNAME_LEN) || 'Friend';
                         this.remoteName = safeName;
+                        this.hasReceivedHello = true;
                         this.dom.p2Label.textContent = this.remoteName;
                         this.dom.p2Badge.textContent = '✓ Joined';
                         this.dom.p2Badge.style.color = 'var(--chalk-green)';
@@ -6645,18 +6808,34 @@
                     case 'ping':
                         if (!this.pingRxLimit.check().ok) return;
                         if (typeof msg.t === 'number' && Number.isFinite(msg.t)) {
-                            this.sendEncrypted({ type: 'pong', t: msg.t });
+                            this.sendEncrypted({ type: 'pong', t: msg.t, rt: Date.now() });
                         }
                         break;
-                    case 'pong':
-                        this.lastPongAt = Date.now();
+                    case 'pong': {
+                        const now = Date.now();
+                        this.lastPongAt = now;
                         if (typeof msg.t === 'number' && Number.isFinite(msg.t)) {
-                            this.pingMs = clamp(Math.round(Date.now() - msg.t), 1, 9999);
+                            const rtt = now - msg.t;
+                            if (rtt >= 0 && rtt < 5000) {
+                                this.pingMs = clamp(Math.round(rtt), 1, 9999);
+                                if (typeof msg.rt === 'number' && Number.isFinite(msg.rt)) {
+                                    // NTP-style offset: remoteClock - localClock
+                                    const sampleOffset = msg.rt - (msg.t + rtt * 0.5);
+                                    if (!this.hasClockSync || rtt <= this.bestRttMs + 15) {
+                                        this.bestRttMs = Math.min(this.bestRttMs, rtt);
+                                        this.clockOffsetMs = this.hasClockSync
+                                            ? lerp(this.clockOffsetMs, sampleOffset, 0.35)
+                                            : sampleOffset;
+                                        this.hasClockSync = true;
+                                    }
+                                }
+                            }
                         }
                         if (this.connected) {
                             this.updateStatus('connected', `${this.pingMs} ms`);
                         }
                         break;
+                    }
                     case 'chat': {
                         if (!this.chatRxLimit.check().ok) return;
                         const clean = sanitizeText(msg.text, MAX_CHAT_LEN);
@@ -6666,15 +6845,37 @@
                         }
                         break;
                     }
-                    case 'start':
-                        // Only the Host is authorized to start a race
+                    case 'race_countdown': {
+                        // Only the Host is authorized to initiate a synchronized race countdown
                         if (this.role !== 'guest') return;
-                        this.dom.lobby.classList.remove('active');
-                        if (msg.diff && Object.prototype.hasOwnProperty.call(DIFFICULTIES, msg.diff)) {
-                            this.game.applyTheme(msg.diff);
+                        if (!this.startRaceLimit.check().ok) return;
+                        const countdownMs = clamp(Math.round(safeFinite(msg.countdownMs, 3000)), 1000, 5000);
+                        const leadMs = clamp(Math.round(safeFinite(msg.leadMs, 0)), 0, 2500);
+                        const diff = (msg.diff && Object.prototype.hasOwnProperty.call(DIFFICULTIES, msg.diff)) ? msg.diff : null;
+                        const now = Date.now();
+                        let localTakeoffAt;
+                        if (this.hasClockSync && typeof msg.startAt === 'number' && Number.isFinite(msg.startAt)) {
+                            localTakeoffAt = msg.startAt - this.clockOffsetMs;
+                        } else {
+                            localTakeoffAt = now + countdownMs + Math.max(0, leadMs - Math.round((this.pingMs || 100) * 0.5));
                         }
-                        this.game.startRun();
+                        // Safety guard against extreme clock skew
+                        if (localTakeoffAt - now > countdownMs + 3000 || localTakeoffAt < now - 500) {
+                            localTakeoffAt = now + countdownMs + 300;
+                        }
+                        this.dom.lobby.classList.remove('active');
+                        this.game.startOnlineCountdown(localTakeoffAt, countdownMs, diff, this.remoteName);
                         break;
+                    }
+                    case 'start': {
+                        // Legacy start packet fallback -> also run synchronized 3-2-1 countdown
+                        if (this.role !== 'guest') return;
+                        if (!this.startRaceLimit.check().ok) return;
+                        const diff = (msg.diff && Object.prototype.hasOwnProperty.call(DIFFICULTIES, msg.diff)) ? msg.diff : null;
+                        this.dom.lobby.classList.remove('active');
+                        this.game.startOnlineCountdown(Date.now() + 3000, 3000, diff, this.remoteName);
+                        break;
+                    }
                     case 'state':
                         if (!this.stateRxLimit.check().ok) return;
                         this.remoteState.active = true;
@@ -6691,10 +6892,22 @@
                         this.addSystemChat(`${this.remoteName || 'Peer'} left the room.`);
                         this.connected = false;
                         this.handshakeDone = false;
+                        this.hasClockSync = false;
+                        this.bestRttMs = Infinity;
+                        this.hasReceivedHello = false;
+                        this.autoStartedConn = null;
+                        clearTimeout(this.autoStartTimer);
                         this.remoteState.active = false;
+                        if (this.game && this.game.state === 'COUNTDOWN') {
+                            this.game.cancelOnlineCountdown();
+                        }
                         this.dom.p2Label.textContent = 'Waiting for Player 2...';
                         this.dom.p2Badge.textContent = 'Left';
                         this.dom.btnStartRace.disabled = true;
+                        this.dom.btnStartRace.textContent = 'Waiting to Auto-Start...';
+                        if (this.dom.autoStartNote) {
+                            this.dom.autoStartNote.textContent = 'Race auto-starts with 3-2-1 countdown when both players join!';
+                        }
                         this.endVoiceCall();
                         if (this.role === 'guest') {
                             this.dom.roomErr.textContent = 'Host closed the room.';
@@ -7033,6 +7246,7 @@
                 this.stopHeartbeat();
                 this.endVoiceCall(true);
                 clearTimeout(this._chatHintTimer);
+                clearTimeout(this.autoStartTimer);
                 if (this.conn) {
                     try { this.conn.close(); } catch (_) {}
                     this.conn = null;
@@ -7043,7 +7257,12 @@
                 }
                 this.connected = false;
                 this.handshakeDone = false;
+                this.hasClockSync = false;
+                this.bestRttMs = Infinity;
+                this.hasReceivedHello = false;
                 if (!keepRoomCode) {
+                    this.autoStartedConn = null;
+                    this.clockOffsetMs = 0;
                     this.crypto.reset();
                     this.chatRxLimit.reset();
                     this.helloRxLimit.reset();
@@ -7055,6 +7274,10 @@
             leaveRoom(notifyPeer = false) {
                 this.intentionalClose = true;
                 clearTimeout(this.reconnectTimer);
+                clearTimeout(this.autoStartTimer);
+                if (this.game && this.game.state === 'COUNTDOWN') {
+                    this.game.cancelOnlineCountdown();
+                }
                 if (notifyPeer && this.conn && this.conn.open && this.crypto.ready) {
                     this.sendEncrypted({ type: 'leave' });
                 }
@@ -7074,6 +7297,11 @@
                     this.dom.btnMicToggle.style.display = 'none';
                     this.dom.remoteLabel.style.display = 'none';
                     this.dom.localLabel.style.display = 'none';
+                    this.dom.btnStartRace.disabled = true;
+                    this.dom.btnStartRace.textContent = 'Waiting to Auto-Start...';
+                    if (this.dom.autoStartNote) {
+                        this.dom.autoStartNote.textContent = 'Race auto-starts with 3-2-1 countdown when both players join!';
+                    }
                     this.dom.lobby.classList.remove('active');
                     if (this.game.remotePlaneMesh) this.game.remotePlaneMesh.visible = false;
                 }, notifyPeer ? 80 : 0);
@@ -7123,6 +7351,14 @@
                 this.confettiParticles = [];
                 this._tmpCamTarget = new THREE.Vector3();
                 this._hudCache = {};
+                this.countdown = {
+                    active: false,
+                    takeoffAt: 0,
+                    durationMs: 3000,
+                    lastStep: null,
+                    opponent: '',
+                    goHideTimer: null
+                };
             }
 
             cacheDOM() {
@@ -7138,6 +7374,9 @@
                     launchHud: document.getElementById('launch-hud'),
                     launchBarFill: document.getElementById('launch-bar-fill'),
                     launchPowerPct: document.getElementById('launch-power-pct'),
+                    countdownOverlay: document.getElementById('mp-countdown-overlay'),
+                    countdownLabel: document.getElementById('mp-countdown-label'),
+                    countdownNum: document.getElementById('mp-countdown-num'),
                     popupContainer: document.getElementById('popup-container'),
                     touchJoystick: document.getElementById('touch-joystick'),
                     touchJoystickKnob: document.getElementById('touch-joystick-knob'),
@@ -7862,6 +8101,7 @@
                GAME STATE TRANSITIONS
             ================================================================= */
             enterMenu() {
+                this.cancelOnlineCountdown();
                 this.state = 'MENU';
                 this.world.reset(this.difficulty);
                 this.folding.hide();
@@ -7884,6 +8124,7 @@
             }
 
             startRun() {
+                this.cancelOnlineCountdown();
                 this.distance = 0;
                 this.score = 0;
                 this.starsCollected = 0;
@@ -7910,6 +8151,144 @@
                 this.enterLaunchReady();
             }
 
+            startOnlineCountdown(takeoffAt, durationMs = 3000, diff = null, opponent = '') {
+                if (diff && Object.prototype.hasOwnProperty.call(DIFFICULTIES, diff)) {
+                    this.applyTheme(diff);
+                }
+                clearTimeout(this.countdown.goHideTimer);
+
+                this.distance = 0;
+                this.score = 0;
+                this.starsCollected = 0;
+                this.ringsPassed = 0;
+                this.starCombo = 0;
+                this.comboTimer = 0;
+                this.shakeIntensity = 0;
+
+                this.world.reset(this.difficulty);
+                this.planeMesh.visible = false;
+                this.setTrailVisible(false);
+                this.ringWave.visible = false;
+                this.planeShadow.visible = false;
+                this.fovBoost = 0;
+                this.lowAirWarned = false;
+                this.updateTrajectoryDots(false, 0, 0, 0);
+
+                this.dom.menuScreen.classList.remove('active');
+                this.dom.pauseScreen.classList.remove('active');
+                this.dom.resultsScreen.classList.remove('active');
+                this.dom.flightHud.classList.remove('visible');
+                this.dom.launchHud.classList.remove('visible');
+                if (this.mp && this.mp.dom && this.mp.dom.chatDrawer) {
+                    this.mp.dom.chatDrawer.classList.remove('open');
+                }
+
+                this.camera.position.set(0.06, 2.52, 2.35);
+                this.folding.skipToLaunch();
+                this.launchDrag.active = false;
+                this.launchDrag.power = 0;
+                this.touchJoy.active = false;
+
+                this.state = 'COUNTDOWN';
+                this.countdown.active = true;
+                this.countdown.takeoffAt = takeoffAt;
+                this.countdown.durationMs = clamp(durationMs, 1000, 5000);
+                this.countdown.lastStep = null;
+                this.countdown.opponent = sanitizeUsername(opponent, MAX_USERNAME_LEN) || 'Friend';
+
+                if (this.dom.countdownLabel) {
+                    this.dom.countdownLabel.textContent = `Racing vs ${this.countdown.opponent}`;
+                }
+                if (this.dom.countdownOverlay) {
+                    this.dom.countdownOverlay.classList.add('visible');
+                }
+                this.updateCountdown(0);
+            }
+
+            cancelOnlineCountdown() {
+                clearTimeout(this.countdown.goHideTimer);
+                this.countdown.active = false;
+                this.countdown.lastStep = null;
+                if (this.dom.countdownOverlay) {
+                    this.dom.countdownOverlay.classList.remove('visible');
+                }
+            }
+
+            setCountdownVisual(stepKey, label, cls) {
+                const el = this.dom.countdownNum;
+                if (!el) return;
+                el.textContent = label;
+                el.className = `mp-countdown-num ${cls}`;
+                // Force reflow so pop animation triggers sharply on every tick (3 -> 2 -> 1 -> GO!)
+                void el.offsetWidth;
+                el.classList.add('pop');
+            }
+
+            updateCountdown(dt) {
+                if (!this.countdown.active) return;
+
+                const remainingMs = this.countdown.takeoffAt - Date.now();
+                this.folding.update(dt, this.elapsed);
+                this._tmpCamTarget.set(0.06, 2.36, 1.65);
+                this.camera.position.lerp(this._tmpCamTarget, clamp(dt * 5.0, 0, 1));
+                this.camera.lookAt(0, 2.06, -4.5);
+                this.world.update(dt, this.elapsed, 0);
+                this.updateDynamicLights(dt, 0);
+
+                // Smooth pull-back anticipation during the final second before simultaneous takeoff
+                if (remainingMs > 0 && remainingMs <= 1000) {
+                    const pullProgress = 1 - (remainingMs / 1000);
+                    this.folding.pullAmount = smoothstep(pullProgress) * 0.82;
+                } else {
+                    this.folding.pullAmount = 0;
+                }
+
+                if (remainingMs > this.countdown.durationMs + 80) {
+                    if (this.countdown.lastStep !== 'sync') {
+                        this.countdown.lastStep = 'sync';
+                        this.setCountdownVisual('sync', 'SYNC...', 'step-sync');
+                    }
+                    return;
+                }
+
+                if (remainingMs > 0) {
+                    const digit = clamp(Math.ceil(remainingMs / 1000), 1, 3);
+                    if (this.countdown.lastStep !== digit) {
+                        this.countdown.lastStep = digit;
+                        this.setCountdownVisual(digit, String(digit), `step-${digit}`);
+                        this.audio.playCountdownBeep(digit);
+                    }
+                    return;
+                }
+
+                // Exact synchronized takeoff!
+                this.countdown.active = false;
+                this.countdown.lastStep = 0;
+                this.setCountdownVisual(0, 'GO!', 'step-go');
+                this.audio.playCountdownBeep(0);
+                this.launchPlane(0.82, 0, 0.08, true);
+
+                // Broadcast initial flight state right off the line
+                if (this.mp && this.mp.connected) {
+                    this.mp.lastStateSentAt = 0;
+                    this.mp.sendFlightState(
+                        this.physics.pos,
+                        this.physics.pitch,
+                        this.physics.yaw,
+                        this.physics.roll,
+                        this.distance,
+                        this.score
+                    );
+                }
+
+                clearTimeout(this.countdown.goHideTimer);
+                this.countdown.goHideTimer = setTimeout(() => {
+                    if (this.dom.countdownOverlay && !this.countdown.active) {
+                        this.dom.countdownOverlay.classList.remove('visible');
+                    }
+                }, 650);
+            }
+
             enterLaunchReady() {
                 this.state = 'LAUNCH_READY';
                 this.dom.launchHud.classList.add('visible');
@@ -7922,7 +8301,7 @@
                 this.folding.aimPitch = 0;
             }
 
-            launchPlane(power, aimYaw, aimPitch) {
+            launchPlane(power, aimYaw, aimPitch, isAutoTakeoff = false) {
                 this.state = 'FLYING';
                 this.folding.hide();
                 this.dom.launchHud.classList.remove('visible');
@@ -7941,7 +8320,9 @@
                 this.fovBoost = sweetSpot ? 2.4 : 0.8;
 
                 this.audio.playLaunch(power);
-                if (sweetSpot) {
+                if (isAutoTakeoff) {
+                    this.spawnConfetti(this.physics.pos, 18);
+                } else if (sweetSpot) {
                     this.score += 150;
                     this.showPopup('PERFECT PUSH! +150', '#f6c744');
                     this.spawnConfetti(this.physics.pos, 16);
@@ -8067,6 +8448,8 @@
                     this.camera.lookAt(swayX * 0.85, bobY + 0.05, z - 10);
                     this.world.update(dt, this.elapsed, z);
                     this.updateDynamicLights(dt, z);
+                } else if (this.state === 'COUNTDOWN') {
+                    this.updateCountdown(dt);
                 } else if (this.state === 'LAUNCH_READY') {
                     this.folding.update(dt, this.elapsed);
                     this._tmpCamTarget.set(0.06, 2.36, 1.65);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'paper-plane-race-v3';
+const CACHE_NAME = 'paper-plane-race-v4';
 const APP_SHELL = [
   './',
   './index.html',
